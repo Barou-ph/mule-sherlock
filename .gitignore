@@ -1,7 +1,6 @@
-@"
 # Python
 __pycache__/
-*.pyc
+*.py[cod]
 .venv/
 venv/
 
@@ -10,20 +9,20 @@ node_modules/
 .next/
 out/
 
-# Environment
+# Environment secrets
 .env
 .env.*
 !.env.example
 
-# IDE
+# IDE / OS
 .vscode/
 .idea/
-
-# OS
 .DS_Store
 Thumbs.db
 
 # Generated data
-data/raw/*
 data/processed/*
-"@ | Set-Content .gitignore
+data/synthetic/*
+
+# Ignore cloned upstream repository
+/third_party/AMLSim/
