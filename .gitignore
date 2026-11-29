@@ -3,13 +3,14 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+.pytest_cache/
 
 # Node
 node_modules/
 .next/
 out/
 
-# Environment secrets
+# Secrets
 .env
 .env.*
 !.env.example
@@ -20,9 +21,12 @@ out/
 .DS_Store
 Thumbs.db
 
-# Generated data
+# Generated processed datasets
 data/processed/*
 data/synthetic/*
+!data/synthetic/.gitkeep
+!data/synthetic/demo_accounts.csv
+!data/synthetic/demo_transactions.csv
 
-# Ignore cloned upstream repository
+# Third-party clone
 /third_party/AMLSim/
