@@ -1,36 +1,73 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mule Sherlock frontend
 
-## Getting Started
+Next.js 16 (App Router, Cache Components), React 19, TypeScript, Tailwind CSS 4, Cytoscape.js (network graph) and Recharts (charts). The UI is in English.
 
-First, run the development server:
+## Run
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cd frontend
+npm ci
+cp .env.example .env.local        # only needed if the API is not at http://127.0.0.1:8000
+npm run dev                       # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The backend must be running (see the root README) and must allow the frontend origin. The default `CORS_ORIGINS` is `http://localhost:3000`; set it on the backend if you serve the UI from elsewhere.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Where | Default | Meaning |
+|---|---|---|---|
+| `NEXT_PUBLIC_API_BASE_URL` | frontend | `http://127.0.0.1:8000` | Backend base URL, without `/api/v1` |
+| `CORS_ORIGINS` | backend | `http://localhost:3000` | Comma-separated allowed origins |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Checks
 
-## Learn More
+```bash
+npm run lint
+npm run typecheck     # generates Next route types, then runs tsc
+npm test              # vitest unit tests
+npm run build
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Pages
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Route | Purpose |
+|---|---|
+| `/` | Dashboard: totals, risk score distribution, triggered-pattern counts, transactions over time with the high-risk share, top accounts, network preview |
+| `/data` | Dataset list and switching, CSV upload with validation report, data quality of the active dataset |
+| `/accounts` | Account table with search, risk and pattern filters, sorting, pagination (all in the URL) and multi-select to start a case |
+| `/accounts/[accountId]` | Account file: information, why it was scored, indicators, activity timeline, connected accounts, local network, transactions with direction and counterparty filters |
+| `/network` | Network explorer: overview or focused ego network, date, amount and risk filters, search, node and edge inspection (the transactions behind an edge), candidate path finder with highlighting |
+| `/investigations` | Case list |
+| `/investigations/[caseId]` | Workspace: accounts, evidence (transactions and candidate paths), notes, status, report with HTML, JSON and print export |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Structure
 
-## Deploy on Vercel
+```
+src/app/            routes (thin; pages are static shells with Suspense around client views)
+src/features/       one folder per area: dashboard, accounts, network, data, investigations
+src/components/ui/  design-system primitives (Card, Table, Risk badge, States, Form, ChartCard, Popover)
+src/components/network/NetworkCanvas.tsx   Cytoscape integration
+src/lib/api/        the only code that talks to the backend: client.ts (fetch, errors, zod validation),
+                    schemas.ts (response contracts), endpoints.ts (typed calls)
+src/lib/hooks/      useApi (fetch with abort and stale-while-reload), useUrlState, useTheme
+src/lib/activity.ts pure helpers for flows, indicators and connections
+src/lib/report.ts   HTML report builder (escapes all text)
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Design rules the UI follows
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+* No data is invented. Every number and row comes from an API response that is validated against a zod schema; a response that breaks the contract shows an error instead of being rendered.
+* Every data view has loading, error (with retry) and empty states.
+* A risk score is always labelled as a review-priority signal, not proof. Risk level is shown with an icon and words as well as color; graph nodes also differ by shape.
+* A candidate path is always labelled as not proof that the same funds moved.
+* Direction is only shown when the dataset records it; otherwise graph edges have no arrows and path search is disabled.
+* Charts have a legend, tooltips and a table view of the same numbers. Chart series colors were checked with the dataviz palette validator in light and dark mode (the light-mode orange is slightly under 3:1 contrast on white, which is why legends and table views are required).
+* Light and dark themes follow the OS and can be switched. Fonts are system fonts, so nothing is fetched from third parties.
+* Keyboard focus is visible, there is a skip link, tables have captions, and the graph has a text alternative (the Accounts tab and the Paths panel).
+
+## Known limitations
+
+* Cases and uploaded datasets are stored locally by the backend for a single user. There is no sign-in, roles or audit log.
+* The scoring shown is the early rule-based MVP. Machine-learning scores, graph pattern detection and model explanations are not implemented yet.
+* The graph shows at most 150 accounts at a time (the most active ones for the chosen filters); it is not meant for whole-network visualization.
+* Account pages load up to 1,000 transactions per account for the timeline and connections.
+* Browser tests were run manually with Playwright and axe-core; they are not part of the repository, and no automated component tests exist yet. The unit tests cover the API client, helpers and report generation.

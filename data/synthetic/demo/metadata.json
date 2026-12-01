@@ -1,0 +1,31 @@
+{
+  "config": {
+    "benign_lookalike_ratio": 0.02,
+    "currency": "USD",
+    "days": 90,
+    "ensure_scenario_coverage": true,
+    "n_accounts": 500,
+    "n_transactions": 5000,
+    "scenario_weights": {
+      "aggregation": 0.12,
+      "burst": 0.14,
+      "circular": 0.12,
+      "fan_in": 0.18,
+      "fan_out": 0.12,
+      "layering_chain": 0.12,
+      "pass_through": 0.2
+    },
+    "seed": 42,
+    "start": "2026-01-01",
+    "suspicious_account_ratio": 0.08
+  },
+  "counts": {
+    "accounts": 500,
+    "mule_accounts": 40,
+    "scenario_instances": 10,
+    "suspicious_transactions": 391,
+    "transactions": 5000
+  },
+  "generator_version": "1.0",
+  "notice": "Synthetic data. Label files are for evaluation only and must never be used as model features."
+}
