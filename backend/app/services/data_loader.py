@@ -1,110 +1,208 @@
-from __future__ import annotations
 from pathlib import Path
 import pandas as pd
-from app.core.config import RAW_DIR, SYNTHETIC_DIR
+
+from app.core.config import AMLSIM_DIR, RAW_DIR, SYNTHETIC_DIR
+
 
 def _read_csv(path: Path) -> pd.DataFrame:
-    # utf-8-sig handles common spreadsheet-exported CSVs.
-    return pd.read_csv(path, encoding="utf-8-sig")
+    return pd.read_csv(path, encoding="utf-8-sig", dtype={"acct_id": "string", "orig_acct": "string", "bene_acct": "string"})
 
-def load_dataset() -> tuple[pd.DataFrame, pd.DataFrame, str, bool]:
-    """
-    Returns accounts, transactions, source label, and whether transaction
-    direction is known.
 
-    AMLSim's sample output format (ACCOUNT_ID + COUNTER_PARTY_ACCOUNT_NUM)
-    does not explicitly identify sender/beneficiary. We therefore retain it
-    as an undirected relationship and do not invent inflow/outflow metrics.
-    AMLSim's standard generated schema (orig_acct + bene_acct) is directed.
-    """
-    account_path = RAW_DIR / "accounts.csv"
-    tx_path = RAW_DIR / "tx.csv"
-    if account_path.exists() and tx_path.exists():
-        accounts = _read_csv(account_path)
-        tx = _read_csv(tx_path)
-        accounts = _normalize_accounts(accounts)
-        tx, directed = _normalize_transactions(tx)
-        return accounts, tx, "ibm_amlsim_sample", directed
+def _first(df: pd.DataFrame, names: list[str]):
+    lookup = {str(c).lower(): c for c in df.columns}
+    return next((lookup[n.lower()] for n in names if n.lower() in lookup), None)
 
-    # Deterministic demo data is generated and shipped in data/synthetic.
-    demo_accounts = SYNTHETIC_DIR / "demo_accounts.csv"
-    demo_tx = SYNTHETIC_DIR / "demo_transactions.csv"
-    if demo_accounts.exists() and demo_tx.exists():
-        accounts = _normalize_accounts(_read_csv(demo_accounts))
-        tx, directed = _normalize_transactions(_read_csv(demo_tx))
-        return accounts, tx, "mule_sherlock_synthetic_demo", directed
 
-    raise FileNotFoundError(
-        "No dataset found. Add AMLSim accounts.csv and tx.csv to data/raw/sample, "
-        "or generate demo data with: python scripts/generate_demo_data.py"
-    )
+def _column(df, names, default):
+    col = _first(df, names)
+    return df[col] if col else pd.Series([default] * len(df), index=df.index)
 
-def _normalize_accounts(df: pd.DataFrame) -> pd.DataFrame:
+
+def _truthy(value):
+    return str(value).strip().lower() in {"true", "1", "yes", "y", "t"}
+
+
+def normalize_accounts(df: pd.DataFrame) -> pd.DataFrame:
     id_col = _first(df, ["account_id", "ACCOUNT_ID", "acct_id"])
     if not id_col:
         raise ValueError("accounts CSV must contain ACCOUNT_ID, account_id, or acct_id")
-    out = pd.DataFrame()
-    out["account_id"] = df[id_col].astype(str)
-    out["customer_id"] = _column(df, ["PRIMARY_CUSTOMER_ID", "customer_id", "dsply_nm"], "")
-    out["country"] = _column(df, ["country", "COUNTRY"], "")
-    out["business"] = _column(df, ["business", "type"], "")
-    out["initial_balance"] = pd.to_numeric(
-        _column(df, ["init_balance", "initial_balance", "initial_deposit"], 0),
-        errors="coerce"
-    ).fillna(0.0)
-    out["source_suspicious"] = _column(df, ["suspicious", "prior_sar_count", "is_sar"], False).map(_truthy)
-    out["source_fraud"] = _column(df, ["isFraud", "is_fraud"], False).map(_truthy)
-    return out.drop_duplicates("account_id").reset_index(drop=True)
 
-def _normalize_transactions(df: pd.DataFrame) -> tuple[pd.DataFrame, bool]:
-    # Prefer explicitly directed standard AMLSim output columns.
+    out = pd.DataFrame(index=df.index)
+    out["account_id"] = df[id_col].astype("string").fillna("").str.strip()
+    out["customer_id"] = _column(df, ["PRIMARY_CUSTOMER_ID", "customer_id", "dsply_nm"], "").fillna("").astype(str)
+    out["country"] = _column(df, ["country", "COUNTRY"], "").fillna("").astype(str)
+    out["business"] = _column(df, ["business", "business_type", "type"], "").fillna("").astype(str)
+    out["initial_balance"] = pd.to_numeric(
+        _column(df, ["init_balance", "initial_balance", "initial_deposit"], 0), errors="coerce"
+    ).fillna(0.0)
+
+    # Source indicators are retained as metadata. They are deliberately NOT
+    # used as risk-model inputs, avoiding label leakage from SAR/alert fields.
+    out["prior_sar_flag"] = _column(df, ["prior_sar_count"], False).map(_truthy)
+    out["source_suspicious"] = _column(df, ["suspicious"], False).map(_truthy)
+    out["source_fraud"] = _column(df, ["isFraud", "is_fraud"], False).map(_truthy)
+
+    out["account_type"] = _column(df, ["acct_type", "type", "ACCOUNT_TYPE"], "").fillna("").astype(str)
+    out["account_status"] = _column(df, ["acct_stat", "account_status"], "").fillna("").astype(str)
+    out["currency"] = _column(df, ["acct_rptng_crncy", "currency"], "").fillna("").astype(str)
+    out["branch_id"] = _column(df, ["branch_id"], "").fillna("").astype(str)
+    out["open_date"] = _column(df, ["open_dt", "open_date"], "").fillna("").astype(str)
+    out["close_date"] = _column(df, ["close_dt", "close_date"], "").fillna("").astype(str)
+
+    out = out[out.account_id.ne("") & out.account_id.ne("<NA>")].drop_duplicates("account_id")
+    return out.reset_index(drop=True)
+
+
+def normalize_transactions(df: pd.DataFrame):
     orig = _first(df, ["orig_acct", "source_account", "sender_account"])
     bene = _first(df, ["bene_acct", "target_account", "destination_account", "receiver_account"])
+
     if orig and bene:
-        source = df[orig].astype(str)
-        target = df[bene].astype(str)
+        source = df[orig].astype("string").fillna("").str.strip()
+        target = df[bene].astype("string").fillna("").str.strip()
         directed = True
     else:
         account = _first(df, ["ACCOUNT_ID", "account_id"])
         counterparty = _first(df, ["COUNTER_PARTY_ACCOUNT_NUM", "counterparty_account"])
         if not account or not counterparty:
             raise ValueError(
-                "transactions CSV must contain orig_acct/bene_acct or "
-                "ACCOUNT_ID/COUNTER_PARTY_ACCOUNT_NUM"
+                "transactions CSV must contain orig_acct/bene_acct or ACCOUNT_ID/COUNTER_PARTY_ACCOUNT_NUM"
             )
-        # The sample schema does not establish direction. Keep endpoints as-is.
-        source = df[account].astype(str)
-        target = df[counterparty].astype(str)
+        source = df[account].astype("string").fillna("").str.strip()
+        target = df[counterparty].astype("string").fillna("").str.strip()
         directed = False
 
     amount_col = _first(df, ["base_amt", "TXN_AMOUNT_ORIG", "amount"])
     id_col = _first(df, ["tran_id", "TXN_ID", "transaction_id"])
     type_col = _first(df, ["tx_type", "TXN_SOURCE_TYPE_CODE", "transaction_type"])
-    time_col = _first(df, ["tran_timestamp", "start", "timestamp"])
-    amount = pd.to_numeric(df[amount_col], errors="coerce").fillna(0.0) if amount_col else 0.0
+    time_col = _first(df, ["tran_timestamp", "RUN_DATE", "start", "timestamp"])
+    alert_id_col = _first(df, ["alert_id"])
+    sar_col = _first(df, ["is_sar"])
+
+    amount = (
+        pd.to_numeric(df[amount_col], errors="coerce").fillna(0.0)
+        if amount_col else pd.Series([0.0] * len(df), index=df.index)
+    )
+
+    if time_col:
+        # Preserve ISO timestamps; coercing ISO strings to numbers silently
+        # turned every AMLSim timestamp into zero in the previous loader.
+        timestamp = df[time_col].fillna("").astype(str)
+    else:
+        timestamp = pd.Series([""] * len(df), index=df.index)
+
     out = pd.DataFrame({
-        "transaction_id": df[id_col].astype(str) if id_col else [str(i) for i in range(len(df))],
-        "source_account": source,
-        "target_account": target,
-        "amount": amount,
-        "transaction_type": df[type_col].astype(str) if type_col else "UNKNOWN",
-        "timestamp": pd.to_numeric(df[time_col], errors="coerce").fillna(0) if time_col else 0,
+        "transaction_id": df[id_col].astype("string").fillna("").astype(str) if id_col else [f"TX_{i:06d}" for i in range(len(df))],
+        "source_account": source.astype(str),
+        "target_account": target.astype(str),
+        "amount": amount.clip(lower=0),
+        "transaction_type": df[type_col].fillna("UNKNOWN").astype(str) if type_col else "UNKNOWN",
+        "timestamp": timestamp,
+        "source_is_sar": df[sar_col].map(_truthy) if sar_col else False,
+        "source_alert_id": df[alert_id_col].fillna("-1").astype(str) if alert_id_col else "-1",
     })
-    out = out[(out["source_account"] != "") & (out["target_account"] != "")]
-    return out.reset_index(drop=True), directed
 
-def _first(df: pd.DataFrame, names: list[str]) -> str | None:
-    lookup = {str(c).lower(): c for c in df.columns}
-    for name in names:
-        if name.lower() in lookup:
-            return lookup[name.lower()]
-    return None
+    out = out[
+        out.source_account.ne("") & out.target_account.ne("")
+        & out.source_account.ne("<NA>") & out.target_account.ne("<NA>")
+    ].reset_index(drop=True)
+    return out, directed
 
-def _column(df: pd.DataFrame, names: list[str], default):
-    col = _first(df, names)
-    if col is None:
-        return pd.Series([default] * len(df), index=df.index)
-    return df[col]
 
-def _truthy(value) -> bool:
-    return str(value).strip().lower() in {"true", "1", "yes", "y", "t"}
+def _attach_amlsim_metadata(accounts: pd.DataFrame, tx: pd.DataFrame):
+    alert_accounts_path = AMLSIM_DIR / "alert_accounts.csv"
+    alert_transactions_path = AMLSIM_DIR / "alert_transactions.csv"
+    sar_accounts_path = AMLSIM_DIR / "sar_accounts.csv"
+
+    accounts = accounts.copy()
+    tx = tx.copy()
+
+    accounts["source_alert_count"] = 0
+    accounts["source_alert_types"] = [[] for _ in range(len(accounts))]
+    accounts["source_sar_flag"] = False
+    accounts["source_alert_is_sar"] = False
+
+    if alert_accounts_path.exists():
+        alerts = _read_csv(alert_accounts_path)
+        acct_col = _first(alerts, ["acct_id", "ACCOUNT_ID", "account_id"])
+        alert_col = _first(alerts, ["alert_id", "ALERT_ID"])
+        type_col = _first(alerts, ["alert_type", "ALERT_TYPE"])
+        sar_col = _first(alerts, ["is_sar", "IS_SAR"])
+        if acct_col:
+            alerts = alerts.copy()
+            alerts["_acct_id"] = alerts[acct_col].astype(str).str.strip()
+            counts = alerts.groupby("_acct_id").size()
+            types = alerts.groupby("_acct_id")[type_col].agg(lambda s: sorted(set(s.dropna().astype(str)))) if type_col else {}
+            alert_sar_ids = set(alerts.loc[alerts[sar_col].map(_truthy), "_acct_id"]) if sar_col else set()
+            accounts["source_alert_count"] = accounts.account_id.map(counts).fillna(0).astype(int)
+            accounts["source_alert_types"] = accounts.account_id.map(types).apply(
+                lambda x: x if isinstance(x, list) else []
+            )
+            accounts["source_alert_is_sar"] = accounts.account_id.isin(alert_sar_ids)
+
+    if sar_accounts_path.exists():
+        sar = _read_csv(sar_accounts_path)
+        sar_id = _first(sar, ["ACCOUNT_ID", "acct_id", "account_id"])
+        if sar_id:
+            sar_ids = set(sar[sar_id].astype(str).str.strip())
+            accounts["source_sar_flag"] = accounts.account_id.isin(sar_ids)
+
+    tx["is_alert_transaction"] = False
+    tx["alert_types"] = [[] for _ in range(len(tx))]
+    if alert_transactions_path.exists():
+        alert_tx = _read_csv(alert_transactions_path)
+        id_col = _first(alert_tx, ["tran_id", "TXN_ID", "transaction_id"])
+        type_col = _first(alert_tx, ["alert_type", "ALERT_TYPE"])
+        if id_col:
+            alert_tx = alert_tx.copy()
+            alert_tx["_tran_id"] = alert_tx[id_col].astype(str).str.strip()
+            alert_ids = set(alert_tx["_tran_id"])
+            tx["is_alert_transaction"] = tx.transaction_id.astype(str).isin(alert_ids)
+            if type_col:
+                types = alert_tx.groupby("_tran_id")[type_col].agg(lambda s: sorted(set(s.dropna().astype(str))))
+                tx["alert_types"] = tx.transaction_id.astype(str).map(types).apply(
+                    lambda x: x if isinstance(x, list) else []
+                )
+
+    return accounts, tx
+
+
+def load_dataset():
+    # Prefer the full AMLSim export generated for this project.
+    amlsim_accounts = AMLSIM_DIR / "accounts.csv"
+    amlsim_transactions = AMLSIM_DIR / "transactions.csv"
+
+    if amlsim_accounts.exists() and amlsim_transactions.exists():
+        accounts = normalize_accounts(_read_csv(amlsim_accounts))
+        tx, directed = normalize_transactions(_read_csv(amlsim_transactions))
+        accounts, tx = _attach_amlsim_metadata(accounts, tx)
+        source = "ibm_amlsim_10k"
+    else:
+        # Backward compatibility with the smaller AMLSim sample schema.
+        accounts_path, tx_path = RAW_DIR / "accounts.csv", RAW_DIR / "tx.csv"
+        if accounts_path.exists() and tx_path.exists():
+            accounts = normalize_accounts(_read_csv(accounts_path))
+            tx, directed = normalize_transactions(_read_csv(tx_path))
+            source = "ibm_amlsim_sample"
+        else:
+            accounts_path = SYNTHETIC_DIR / "demo_accounts.csv"
+            tx_path = SYNTHETIC_DIR / "demo_transactions.csv"
+            if not accounts_path.exists() or not tx_path.exists():
+                raise FileNotFoundError(
+                    "Dataset missing. Add data/amlsim_10k CSVs, data/raw/sample AMLSim CSVs, "
+                    "or the bundled synthetic demo dataset."
+                )
+            accounts = normalize_accounts(_read_csv(accounts_path))
+            tx, directed = normalize_transactions(_read_csv(tx_path))
+            source = "mule_sherlock_synthetic_demo"
+
+    known = set(accounts.account_id.astype(str))
+    tx = tx[
+        tx.source_account.astype(str).isin(known)
+        & tx.target_account.astype(str).isin(known)
+    ].reset_index(drop=True)
+
+    if accounts.empty:
+        raise ValueError("Dataset contains no accounts.")
+
+    return accounts, tx, source, directed

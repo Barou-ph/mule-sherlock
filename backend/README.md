@@ -1,33 +1,42 @@
 # Mule Sherlock Backend
 
-## Local run (PowerShell)
+## Local run (Windows PowerShell)
+
+From the repository root:
+
 ```powershell
 cd D:\Downloads\mule-sherlock\backend
+py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+$env:MULE_DATA_DIR = "..\data"
+$env:CORS_ORIGINS = "http://localhost:3000"
 uvicorn app.main:app --reload --port 8000
 ```
 
-Open http://127.0.0.1:8000/docs.
+Open `http://127.0.0.1:8000/docs`.
 
-## Dataset
-Put AMLSim `accounts.csv` and `tx.csv` under `data/raw/sample/` at repository root.
-The sample schema with `ACCOUNT_ID` and `COUNTER_PARTY_ACCOUNT_NUM` is treated as
-an undirected relationship because it does not explicitly specify sender/beneficiary.
-The standard AMLSim schema with `orig_acct` and `bene_acct` is treated as directed.
+## Dataset selection
 
-If the AMLSim files are absent, generate a clearly labeled synthetic demo dataset:
+The backend automatically prefers the full AMLSim export at `data/amlsim_10k/`:
+- `accounts.csv`
+- `transactions.csv`
+- `alert_accounts.csv`
+- `alert_transactions.csv`
+- `sar_accounts.csv`
+
+The API normalizes `orig_acct` as sender and `bene_acct` as beneficiary, preserving directed transaction flow and ISO timestamps. It exposes source alert/SAR indicators as metadata only; those labels are not used in the risk score.
+
+If the full export is absent, the loader falls back to the older AMLSim sample schema at `data/raw/sample/`, then to the small project-generated synthetic demo dataset at `data/synthetic/`.
+
+## Tests
+
 ```powershell
-cd D:\Downloads\mule-sherlock
-python scripts\generate_demo_data.py
+pytest -q
 ```
 
-## Deployment
-Render can deploy the backend with `backend/render.yaml` or manual settings:
-- Root Directory: `backend`
-- Build: `pip install -r requirements.txt`
-- Start: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- `MULE_DATA_DIR`: set to `../data` (adjust if using a separate mounted data directory)
-- `CORS_ORIGINS`: deployed Vercel frontend origin
+Tests assert the expected AMLSim account and transaction totals, directed graph semantics, alert metadata counts, API flows, and the AI-unconfigured response.
 
-This MVP uses deterministic rule-based risk prioritization, not an LLM. Do not describe its report as AI-generated until a grounded LLM provider is integrated.
+## Deployment
+
+Use the repository-root `render.yaml` blueprint (not this folder as the Render root). It installs `backend/requirements.txt`, starts the API from `backend/`, and mounts `data/` from the same repository build context. Set `OPENAI_API_KEY` and `CORS_ORIGINS` in the hosting environment. Keep secrets server-side.

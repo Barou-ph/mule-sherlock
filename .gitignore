@@ -1,32 +1,14 @@
-# Python
-__pycache__/
-*.py[cod]
-.venv/
-venv/
-.pytest_cache/
-
-# Node
-node_modules/
-.next/
-out/
-
-# Secrets
 .env
 .env.*
 !.env.example
-
-# IDE / OS
-.vscode/
-.idea/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+.next/
+dist/
+build/
 .DS_Store
-Thumbs.db
-
-# Generated processed datasets
-data/processed/*
-data/synthetic/*
-!data/synthetic/.gitkeep
-!data/synthetic/demo_accounts.csv
-!data/synthetic/demo_transactions.csv
-
-# Third-party clone
-/third_party/AMLSim/
+*.log
