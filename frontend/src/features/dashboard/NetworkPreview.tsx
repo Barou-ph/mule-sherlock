@@ -9,10 +9,10 @@ import { api } from "@/lib/api/endpoints";
 import { useApi } from "@/lib/hooks/useApi";
 import { useI18n } from "@/lib/i18n/useLang";
 
-export function NetworkPreview() {
+export function NetworkPreview({ refreshKey = 0 }: { refreshKey?: number }) {
   const router = useRouter();
   const { t } = useI18n();
-  const { data, error, reload } = useApi("network-preview", (signal) =>
+  const { data, error, reload } = useApi(`network-preview:${refreshKey}`, (signal) =>
     api.networkOverview({ max_nodes: 40, seed_count: 6 }, { signal }),
   );
   return (

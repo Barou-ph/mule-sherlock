@@ -13,9 +13,9 @@ import { formatInt } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/useLang";
 import { flagLabel } from "@/lib/labels";
 
-export function TopAccounts() {
+export function TopAccounts({ refreshKey = 0 }: { refreshKey?: number }) {
   const { lang, t } = useI18n();
-  const { data, error, reload } = useApi("top-accounts", (signal) =>
+  const { data, error, reload } = useApi(`top-accounts:${refreshKey}`, (signal) =>
     api.accounts({ sort: "risk_score", order: "desc", page_size: 8 }, { signal }),
   );
   const columns: Column<Account>[] = [

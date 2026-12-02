@@ -1,0 +1,229 @@
+{
+  "totals": {
+    "accounts_raw_rows": 12043,
+    "accounts_valid": 12043,
+    "accounts_rejected": 0,
+    "transactions_raw_rows": 197905,
+    "transactions_valid_included": 197905,
+    "transactions_excluded_by_status": 0,
+    "transactions_rejected": 0
+  },
+  "missing_values": {
+    "accounts": {
+      "account_id": 0,
+      "account_type": 0,
+      "account_status": 0,
+      "country_code": 0,
+      "account_category": 0,
+      "account_opened_at": 12043
+    },
+    "transactions": {
+      "transaction_id": 197905,
+      "timestamp": 0,
+      "source_account_id": 0,
+      "destination_account_id": 0,
+      "amount": 197905,
+      "currency": 0,
+      "transaction_type": 0,
+      "transaction_channel": 197905,
+      "transaction_status": 0
+    }
+  },
+  "issue_counts": {
+    "accounts": {},
+    "transactions": {}
+  },
+  "duplicate_records": {
+    "accounts": 0,
+    "transactions_exact": 0,
+    "transactions_id_conflict": 0
+  },
+  "invalid_records": {
+    "accounts_rejected": 0,
+    "transactions_rejected": 0
+  },
+  "amount_distribution": {
+    "count": 197905,
+    "min": 0.09,
+    "max": 999.99,
+    "mean": 546.63191,
+    "std": 261.670504,
+    "quantiles": {
+      "p01": 105.7,
+      "p05": 140.992,
+      "p25": 319.58,
+      "p50": 546.78,
+      "p75": 772.29,
+      "p95": 954.37,
+      "p99": 990.9996
+    },
+    "log10_histogram": [
+      {
+        "lower": 0.01,
+        "upper": 0.031623,
+        "count": 0
+      },
+      {
+        "lower": 0.031623,
+        "upper": 0.1,
+        "count": 1
+      },
+      {
+        "lower": 0.1,
+        "upper": 0.316228,
+        "count": 3
+      },
+      {
+        "lower": 0.316228,
+        "upper": 1.0,
+        "count": 5
+      },
+      {
+        "lower": 1.0,
+        "upper": 3.162278,
+        "count": 9
+      },
+      {
+        "lower": 3.162278,
+        "upper": 10.0,
+        "count": 47
+      },
+      {
+        "lower": 10.0,
+        "upper": 31.622777,
+        "count": 142
+      },
+      {
+        "lower": 31.622777,
+        "upper": 100.0,
+        "count": 455
+      },
+      {
+        "lower": 100.0,
+        "upper": 316.227766,
+        "count": 48072
+      },
+      {
+        "lower": 316.227766,
+        "upper": 1000.0,
+        "count": 149171
+      }
+    ]
+  },
+  "transaction_frequency": {
+    "per_account": {
+      "count": 12043,
+      "min": 0.0,
+      "max": 3665.0,
+      "mean": 32.866395,
+      "std": 156.615521,
+      "quantiles": {
+        "p01": 0.0,
+        "p05": 0.0,
+        "p25": 0.0,
+        "p50": 0.0,
+        "p75": 2.0,
+        "p95": 148.0,
+        "p99": 412.58
+      }
+    },
+    "per_account_histogram": [
+      {
+        "bucket": "[0, 1)",
+        "accounts": 7371
+      },
+      {
+        "bucket": "[1, 2)",
+        "accounts": 1206
+      },
+      {
+        "bucket": "[2, 5)",
+        "accounts": 958
+      },
+      {
+        "bucket": "[5, 10)",
+        "accounts": 418
+      },
+      {
+        "bucket": "[10, 25)",
+        "accounts": 268
+      },
+      {
+        "bucket": "[25, 50)",
+        "accounts": 12
+      },
+      {
+        "bucket": "[50, 100)",
+        "accounts": 104
+      },
+      {
+        "bucket": "[100, 250)",
+        "accounts": 1476
+      },
+      {
+        "bucket": "[250, 500)",
+        "accounts": 133
+      },
+      {
+        "bucket": "[500, 1000)",
+        "accounts": 40
+      },
+      {
+        "bucket": "[1000, inf)",
+        "accounts": 57
+      }
+    ],
+    "per_day": {
+      "count": 720,
+      "min": 169.0,
+      "max": 363.0,
+      "mean": 274.868056,
+      "std": 58.567535,
+      "quantiles": {
+        "p01": 176.0,
+        "p05": 185.0,
+        "p25": 217.0,
+        "p50": 285.0,
+        "p75": 328.0,
+        "p95": 351.05,
+        "p99": 358.81
+      }
+    }
+  },
+  "unique_accounts": {
+    "source": 2090,
+    "destination": 4077,
+    "accounts_without_transactions": 7371
+  },
+  "time_coverage": {
+    "first_transaction": "2017-01-01T00:00:00+00:00",
+    "last_transaction": "2018-12-21T00:00:00+00:00",
+    "span_days": 719.0,
+    "distinct_days_with_activity": 720
+  },
+  "categorical_distributions": {
+    "account_type": {
+      "PERSONAL": 12043
+    },
+    "account_status": {
+      "ACTIVE": 12043
+    },
+    "transaction_type": {
+      "TRANSFER": 197905
+    },
+    "currency": {
+      "USD": 197905
+    }
+  },
+  "class_distribution": null,
+  "dataset": {
+    "id": "amlsim_10k",
+    "name": "IBM AMLSim 10K",
+    "kind": "builtin",
+    "direction_known": true,
+    "adapter_assumptions": [
+      "account_type defaulted to PERSONAL and account_status to ACTIVE (not provided by AMLSim).",
+      "currency defaulted to USD; status defaulted to COMPLETED."
+    ]
+  }
+}

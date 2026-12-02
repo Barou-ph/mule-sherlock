@@ -127,6 +127,14 @@ const vi = {
     volBucketLabel: "Chu kỳ thời gian",
     volDaily: "Theo ngày",
     volWeekly: "Theo tuần",
+    volRangeLabel: "Mốc thời gian",
+    volRange7d: "7 ngày",
+    volRange1m: "1 tháng gần nhất",
+    volRange3m: "3 tháng",
+    volRangeAll: "Tất cả",
+    volFromDate: "Từ ngày",
+    volToDate: "Đến ngày",
+    volRangeEmpty: "Không có giao dịch trong khoảng thời gian đã chọn.",
     volPeriod: "Bắt đầu kỳ",
     volTx: "Giao dịch",
     volAmount: "Giá trị",
@@ -620,6 +628,28 @@ const vi = {
     accSummary: (tx: string, cp: string, recv: string, sent: string) =>
       `${tx} giao dịch · ${cp} đối tác · nhận ${recv} · gửi ${sent}`,
   },
+  stream: {
+    title: "Giám sát giao dịch thời gian thực",
+    subtitle: "Hệ thống tự động tiếp nhận giao dịch phát sinh liên tục, chấm điểm rủi ro lại và phát hiện bất thường tức thời.",
+    modeIdle: "Đang kết nối luồng dữ liệu…",
+    modeLive: "LIVE · Đang cập nhật",
+    modeDone: "Đã đồng bộ mới nhất",
+    progressText: (cur: string, total: string, pct: number, rem: string) =>
+      rem === "0"
+        ? `Đã đồng bộ ${cur} / ${total} giao dịch (${pct}%)`
+        : `Đã tiếp nhận ${cur} / ${total} giao dịch (${pct}%) · Còn ${rem} GD đang xử lý`,
+    latency: (ms: number) => `Độ trễ chấm điểm: ${ms.toFixed(0)} ms`,
+    latestTs: (ts: string) => `Cập nhật tới: ${ts}`,
+    feedTitle: "Giao dịch vừa ghi nhận",
+    feedEmpty: "Đang lắng nghe giao dịch mới từ luồng xử lý…",
+    highRiskTag: "Rủi ro cao",
+    reactionTitle: "Phản ứng & Cảnh báo rủi ro theo thời gian thực",
+    reactionEmpty: "Chưa phát hiện tài khoản nào tăng điểm bất thường ở đợt cập nhật vừa rồi.",
+    escalatedBadge: "Nâng mức cảnh báo",
+    scoreUp: (before: number, after: number, delta: number) => `${before} → ${after} (+${delta})`,
+    lastBatchSummary: (ingested: number, escalations: number) =>
+      `Đợt cập nhật vừa rồi: +${ingested} giao dịch · ${escalations} tài khoản bị nâng mức rủi ro`,
+  },
 };
 
 const en: typeof vi = {
@@ -748,6 +778,14 @@ const en: typeof vi = {
     volBucketLabel: "Time bucket",
     volDaily: "Daily",
     volWeekly: "Weekly",
+    volRangeLabel: "Time range",
+    volRange7d: "7 days",
+    volRange1m: "Latest month",
+    volRange3m: "3 months",
+    volRangeAll: "All",
+    volFromDate: "From",
+    volToDate: "To",
+    volRangeEmpty: "No transactions in the selected date range.",
     volPeriod: "Period start",
     volTx: "Transactions",
     volAmount: "Amount",
@@ -1239,6 +1277,28 @@ const en: typeof vi = {
     pathShortCaveat: "A candidate path does not show that the same funds moved along it.",
     accSummary: (tx: string, cp: string, recv: string, sent: string) =>
       `${tx} transactions · ${cp} counterparties · received ${recv} · sent ${sent}`,
+  },
+  stream: {
+    title: "Real-Time Transaction Monitor",
+    subtitle: "New transactions are ingested continuously in the background to re-score risk and surface suspicious activity immediately.",
+    modeIdle: "Connecting live feed…",
+    modeLive: "LIVE · Updating",
+    modeDone: "Up to date",
+    progressText: (cur: string, total: string, pct: number, rem: string) =>
+      rem === "0"
+        ? `Synchronized ${cur} / ${total} transactions (${pct}%)`
+        : `Ingested ${cur} / ${total} transactions (${pct}%) · ${rem} incoming`,
+    latency: (ms: number) => `Scoring latency: ${ms.toFixed(0)} ms`,
+    latestTs: (ts: string) => `Latest event: ${ts}`,
+    feedTitle: "Latest incoming transactions",
+    feedEmpty: "Listening for new incoming transactions…",
+    highRiskTag: "High risk",
+    reactionTitle: "Real-time system reaction & risk alerts",
+    reactionEmpty: "No accounts increased in risk score or escalated on the latest update.",
+    escalatedBadge: "Escalated",
+    scoreUp: (before: number, after: number, delta: number) => `${before} → ${after} (+${delta})`,
+    lastBatchSummary: (ingested: number, escalations: number) =>
+      `Latest update: +${ingested} transactions · ${escalations} accounts escalated`,
   },
 };
 

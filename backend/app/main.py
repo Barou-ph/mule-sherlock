@@ -9,6 +9,7 @@ from app.api.routes_analysis import router as analysis_router
 from app.api.routes_investigations import router as investigations_router
 from app.api.routes_risk import router as risk_router
 from app.api.routes_reports import router as reports_router
+from app.api.routes_stream import router as stream_router
 
 app = FastAPI(
     title=APP_NAME,
@@ -37,6 +38,7 @@ app.include_router(analysis_router)
 app.include_router(investigations_router)
 app.include_router(risk_router)
 app.include_router(reports_router)
+app.include_router(stream_router)
 
 @app.get("/")
 def root():

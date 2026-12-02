@@ -135,6 +135,14 @@ export const api = {
     request(`/investigations/${encodeURIComponent(id)}/evidence`, { schema: S.EvidenceList, ...o }),
   caseBrief: (id: string, o: Sig = {}) =>
     request(`/investigations/${encodeURIComponent(id)}/brief`, { schema: S.CaseBrief, ...o }),
+
+  streamStatus: (o: Sig = {}) => request("/stream/status", { schema: S.StreamStatus, ...o }),
+  streamStart: (body: { initial_ratio?: number; batch_size?: number }, o: Sig = {}) =>
+    request("/stream/start", { schema: S.StreamStartResponse, method: "POST", json: body, ...o }),
+  streamStep: (body: { batch_size?: number } = {}, o: Sig = {}) =>
+    request("/stream/step", { schema: S.StreamStepResponse, method: "POST", json: body, ...o }),
+  streamReset: (o: Sig = {}) =>
+    request("/stream/reset", { schema: S.StreamResetResponse, method: "POST", ...o }),
 };
 
 function uploadForm(accounts: File, transactions: File, name?: string): FormData {

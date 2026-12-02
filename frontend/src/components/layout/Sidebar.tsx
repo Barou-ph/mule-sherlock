@@ -4,6 +4,7 @@ import { Database, FolderSearch, LayoutDashboard, Network, ShieldAlert } from "l
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/components/ui/cn";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import { DatasetBadge } from "@/components/layout/DatasetBadge";
 import { LangToggle } from "@/components/layout/LangToggle";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -28,23 +29,7 @@ export function Sidebar() {
     <aside className="no-print flex shrink-0 flex-col border-b border-line bg-surface/95 backdrop-blur-sm lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:border-b-0 lg:border-r">
       <div className="flex items-center justify-between gap-3 px-4 pb-3 pt-4 lg:block lg:px-5 lg:pb-4 lg:pt-7">
         <Link href="/" className="group block">
-          <div className="flex items-center gap-2.5">
-            <span
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[#a50064] to-[#d82d8b] text-white shadow-sm transition-transform duration-200 group-hover:scale-105"
-              aria-hidden="true"
-            >
-              <ShieldAlert size={19} strokeWidth={2.2} />
-            </span>
-            <div className="min-w-0">
-              <span className="block font-serif text-xl font-bold leading-none tracking-tight">
-                Mule <span className="momo-gradient-text">Sherlock</span>
-              </span>
-              <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-accent">
-                {t.brand.trackBadge}
-              </span>
-            </div>
-          </div>
-          <span className="mt-2 hidden text-xs text-ink-2 lg:block">{t.brand.tagline}</span>
+          <BrandLogo badge={t.brand.trackBadge} tagline={t.brand.tagline} />
         </Link>
         <div className="flex items-center gap-1.5 lg:hidden">
           <LangToggle />

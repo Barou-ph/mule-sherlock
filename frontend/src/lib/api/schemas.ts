@@ -471,3 +471,74 @@ export const CaseBrief = z.object({
   human_review_required: z.boolean(),
 });
 export type CaseBrief = z.infer<typeof CaseBrief>;
+
+// ---- live transaction stream replay -------------------------------------------
+export const StreamStatus = z.object({
+  active: z.boolean(),
+  dataset_id: nullableString,
+  data_source: nullableString,
+  initial_count: z.number(),
+  streamed_count: z.number(),
+  remaining_count: z.number(),
+  current_count: z.number(),
+  total_count: z.number(),
+  progress_pct: z.number(),
+  initial_ratio: z.number(),
+  batch_size: z.number(),
+  latest_timestamp: nullableString,
+  started_at: nullableString,
+  last_step_ms: z.number().nullable(),
+  completed: z.boolean(),
+});
+export type StreamStatus = z.infer<typeof StreamStatus>;
+
+export const StreamStartResponse = z.object({
+  status: StreamStatus,
+  elapsed_ms: z.number(),
+  high_risk_accounts: z.number(),
+  medium_risk_accounts: z.number(),
+});
+export type StreamStartResponse = z.infer<typeof StreamStartResponse>;
+
+export const StreamTxItem = z.object({
+  transaction_id: z.string(),
+  timestamp: nullableString,
+  source_account_id: z.string(),
+  destination_account_id: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+  transaction_type: z.string(),
+  involves_high_risk: z.boolean(),
+});
+export type StreamTxItem = z.infer<typeof StreamTxItem>;
+
+export const StreamScoreChange = z.object({
+  account_id: z.string(),
+  before_score: z.number(),
+  after_score: z.number(),
+  delta: z.number(),
+  before_level: RiskLevel,
+  after_level: RiskLevel,
+  escalated: z.boolean(),
+  new_flags: z.array(z.string()),
+});
+export type StreamScoreChange = z.infer<typeof StreamScoreChange>;
+
+export const StreamStepResponse = z.object({
+  status: StreamStatus,
+  ingested_count: z.number(),
+  elapsed_ms: z.number(),
+  transactions_sample: z.array(StreamTxItem),
+  score_changes: z.array(StreamScoreChange),
+  escalated_count: z.number(),
+  high_risk_accounts: z.number(),
+  total_transactions: z.number(),
+});
+export type StreamStepResponse = z.infer<typeof StreamStepResponse>;
+
+export const StreamResetResponse = z.object({
+  status: StreamStatus,
+  high_risk_accounts: z.number(),
+  total_transactions: z.number(),
+});
+export type StreamResetResponse = z.infer<typeof StreamResetResponse>;

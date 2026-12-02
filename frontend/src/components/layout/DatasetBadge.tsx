@@ -2,14 +2,21 @@
 
 import { Database } from "lucide-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { api } from "@/lib/api/endpoints";
 import { useApi } from "@/lib/hooks/useApi";
 import { formatInt } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/useLang";
 
 export function DatasetBadge() {
-  const { data, error, loading } = useApi("health", (signal) => api.health({ signal }));
+  const { data, error, loading, reload } = useApi("health", (signal) => api.health({ signal }));
   const { t } = useI18n();
+
+  useEffect(() => {
+    const onChanged = () => reload();
+    window.addEventListener("ms:dataset-changed", onChanged);
+    return () => window.removeEventListener("ms:dataset-changed", onChanged);
+  }, [reload]);
   return (
     <Link href="/data" className="block rounded-lg border border-line bg-surface-2 p-2.5 text-xs transition-all duration-150 hover:border-accent/40 hover:shadow-xs">
       <span className="flex items-center justify-between gap-1.5 font-medium text-ink">

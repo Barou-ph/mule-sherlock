@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Notice, ErrorState, LoadingBlock, ScoreNotice } from "@/components/ui/States";
 import { PageHeader, Stat } from "@/components/ui/Card";
 import { api } from "@/lib/api/endpoints";
@@ -9,12 +10,19 @@ import { useI18n } from "@/lib/i18n/useLang";
 import { NetworkPreview } from "@/features/dashboard/NetworkPreview";
 import { PatternCounts } from "@/features/dashboard/PatternCounts";
 import { RiskHistogram } from "@/features/dashboard/RiskHistogram";
+import { StreamPanel } from "@/features/dashboard/StreamPanel";
 import { TopAccounts } from "@/features/dashboard/TopAccounts";
 import { VolumeChart } from "@/features/dashboard/VolumeChart";
 
 export function DashboardView() {
-  const { data, error, reload } = useApi("summary", (signal) => api.summary({ signal }));
+  const [streamVersion, setStreamVersion] = useState(0);
+  const { data, error, reload } = useApi(`summary:${streamVersion}`, (signal) => api.summary({ signal }));
   const { t } = useI18n();
+
+  function handleStreamChanged() {
+    setStreamVersion((v) => v + 1);
+    window.dispatchEvent(new Event("ms:dataset-changed"));
+  }
 
   return (
     <>
@@ -51,16 +59,17 @@ export function DashboardView() {
             />
           </dl>
           <ScoreNotice />
+          <StreamPanel onChanged={handleStreamChanged} />
           <div className="animate-fade-up stagger-2 grid gap-6 xl:grid-cols-2">
             <RiskHistogram summary={data} />
             <PatternCounts summary={data} />
           </div>
           <div className="animate-fade-up stagger-3">
-            <VolumeChart />
+            <VolumeChart refreshKey={streamVersion} />
           </div>
           <div className="animate-fade-up stagger-4 grid gap-6 2xl:grid-cols-2">
-            <TopAccounts />
-            <NetworkPreview />
+            <TopAccounts refreshKey={streamVersion} />
+            <NetworkPreview refreshKey={streamVersion} />
           </div>
         </div>
       )}

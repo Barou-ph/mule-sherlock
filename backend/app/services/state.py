@@ -7,10 +7,27 @@ import pandas as pd
 
 from app.graph.scoring import AnalysisResult, analyze
 from app.ml import inference
+from app.services import stream_service
 from app.services.data_loader import load_dataset
 
 _lock = threading.Lock()
-_cache: dict = {"tx": None, "model_dir": None, "model_version": None, "analysis": None}
+_cache: dict = {"tx": None, "model_dir": None, "model_version": None, "analysis": None, "accounts": None}
+
+
+def invalidate_cache() -> None:
+    with _lock:
+        _cache.update(tx=None, model_dir=None, model_version=None, analysis=None, accounts=None)
+
+
+def set_cached_analysis(tx: pd.DataFrame, analysis: AnalysisResult) -> None:
+    bundle = inference.get_bundle()
+    mdir = str(inference.model_dir())
+    mver = bundle.version if bundle else None
+    with _lock:
+        _cache["tx"] = tx
+        _cache["model_dir"] = mdir
+        _cache["model_version"] = mver
+        _cache["analysis"] = analysis
 
 
 def attach_ml(analysis: AnalysisResult) -> AnalysisResult:
@@ -41,7 +58,8 @@ def attach_ml(analysis: AnalysisResult) -> AnalysisResult:
 
 def get_analysis() -> tuple[pd.DataFrame, pd.DataFrame, AnalysisResult]:
     """Return (accounts, transactions, AnalysisResult). Treat frames as read-only."""
-    accounts, tx, source, directed = load_dataset()
+    stream_data = stream_service.current_dataset()
+    accounts, tx, source, directed = stream_data if stream_data is not None else load_dataset()
     bundle = inference.get_bundle()
     mdir = str(inference.model_dir())
     mver = bundle.version if bundle else None
@@ -53,6 +71,7 @@ def get_analysis() -> tuple[pd.DataFrame, pd.DataFrame, AnalysisResult]:
             _cache["model_dir"] = mdir
             _cache["model_version"] = mver
             _cache["analysis"] = analysis
+            _cache["accounts"] = accounts
         return accounts, tx, _cache["analysis"]
 
 

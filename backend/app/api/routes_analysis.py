@@ -11,14 +11,14 @@ from starlette.concurrency import run_in_threadpool
 from app.core import config
 from app.data import schemas as S
 from app.graph.paths import find_candidate_paths
-from app.services import dataset_service
+from app.services import dataset_service, stream_service
 from app.services.data_loader import (
     active_dataset_id, available_datasets, get_spec, load_quality_report, set_active_dataset, DATASET_ID_RE,
 )
 from app.services.graph_engine import build_network, filter_transactions
 from app.services.params import parse_ts
 from app.services.serializers import records
-from app.services.state import get_state
+from app.services.state import get_state, invalidate_cache
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/v1")
@@ -131,6 +131,8 @@ def activate_dataset(dataset_id: str):
     """Make a dataset the active one and run the analysis (scoring) on it."""
     if not DATASET_ID_RE.match(dataset_id) or get_spec(dataset_id) is None:
         raise HTTPException(status_code=404, detail="Dataset not found")
+    stream_service.reset()
+    invalidate_cache()
     set_active_dataset(dataset_id)
     accounts, tx, source, directed, scored = get_state()
     return {"dataset_id": dataset_id, "data_source": source, "accounts": int(len(accounts)),
