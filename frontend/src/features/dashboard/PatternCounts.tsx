@@ -15,16 +15,22 @@ export function PatternCounts({ summary }: { summary: Summary }) {
       {rows.length === 0 ? (
         <EmptyState title="No rule was triggered">No account in this dataset triggered a pattern rule.</EmptyState>
       ) : (
-        <ul className="space-y-2.5">
+        <ul className="space-y-3">
           {rows.map(([code, count]) => (
             <li key={code}>
-              <Link href={`/accounts?flag=${encodeURIComponent(code)}`} className="group block">
+              <Link href={`/accounts?flag=${encodeURIComponent(code)}`} className="group block rounded-lg p-1.5 -mx-1.5 transition-colors hover:bg-surface-2">
                 <span className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="group-hover:text-accent">{flagLabel(code)}</span>
+                  <span className="font-medium transition-colors group-hover:text-accent">{flagLabel(code)}</span>
                   <span className="tabular font-semibold">{formatInt(count)}</span>
                 </span>
-                <span className="mt-1 block h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-                  <span className="block h-full rounded-full" style={{ width: `${(count / max) * 100}%`, background: "var(--series-1)" }} />
+                <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
+                  <span
+                    className="block h-full rounded-full transition-all duration-500 ease-out group-hover:brightness-110"
+                    style={{
+                      width: `${(count / max) * 100}%`,
+                      background: "linear-gradient(90deg, var(--accent) 0%, var(--series-1) 65%, var(--series-2) 100%)",
+                    }}
+                  />
                 </span>
               </Link>
             </li>

@@ -258,7 +258,7 @@ export function NetworkCanvas({
   };
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-line bg-[var(--canvas)]" style={{ height }}>
+    <div className="momo-canvas-grid relative overflow-hidden rounded-xl border border-line" style={{ height }}>
       <div
         ref={containerRef}
         className="h-full w-full"
@@ -271,7 +271,7 @@ export function NetworkCanvas({
         </p>
       )}
       {!compact && (
-        <div className="absolute right-2 top-2 flex flex-col gap-1">
+        <div className="absolute right-2.5 top-2.5 flex flex-col gap-1.5">
           <ControlButton label="Zoom in" onClick={() => zoomBy(1.3)}><ZoomIn size={15} aria-hidden="true" /></ControlButton>
           <ControlButton label="Zoom out" onClick={() => zoomBy(1 / 1.3)}><ZoomOut size={15} aria-hidden="true" /></ControlButton>
           <ControlButton label="Fit to view" onClick={fitView}><Maximize2 size={15} aria-hidden="true" /></ControlButton>
@@ -288,7 +288,7 @@ function ControlButton({ label, onClick, children }: { label: string; onClick: (
       onClick={onClick}
       aria-label={label}
       title={label}
-      className="grid h-8 w-8 place-items-center rounded-md border border-line-strong bg-surface text-ink-2 hover:text-ink"
+      className="grid h-8 w-8 place-items-center rounded-lg border border-line-strong bg-surface/90 text-ink-2 shadow-xs backdrop-blur-xs transition-all duration-150 hover:scale-105 hover:border-accent/40 hover:text-accent active:scale-95"
     >
       {children}
     </button>

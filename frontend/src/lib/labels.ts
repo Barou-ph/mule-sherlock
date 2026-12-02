@@ -2,13 +2,16 @@ import { titleCase } from "@/lib/format";
 
 /** Readable names for rule codes. Descriptions come from the API, not from here. */
 const FLAG_LABELS: Record<string, string> = {
-  HIGH_FAN_IN_AND_FAN_OUT: "High fan-in and fan-out",
-  HIGH_PASS_THROUGH_RATIO: "High pass-through ratio",
-  HIGH_TRANSACTION_ACTIVITY: "High transaction activity",
-  ELEVATED_TRANSACTION_ACTIVITY: "Elevated transaction activity",
+  FAN_IN: "Many senders",
+  FAN_OUT: "Many recipients",
   MANY_COUNTERPARTIES: "Many counterparties",
-  ELEVATED_COUNTERPARTIES: "Elevated counterparties",
-  NO_STRONG_RULE_SIGNAL: "No strong rule signal",
+  RAPID_PASS_THROUGH: "Rapid pass-through",
+  CIRCULAR_FLOW: "Circular flow",
+  BURST_ACTIVITY: "Burst of activity",
+  SUSPICIOUS_CLUSTER: "Linked to flagged accounts",
+  SOURCE_SUSPICIOUS: "Suspicious in source data",
+  SOURCE_FRAUD: "Fraud flag in source data",
+  NO_STRONG_RULE_SIGNAL: "No pattern triggered",
 };
 
 export const flagLabel = (code: string) => FLAG_LABELS[code] ?? titleCase(code);

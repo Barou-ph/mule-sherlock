@@ -3,7 +3,7 @@ import { useId } from "react";
 import { cn } from "@/components/ui/cn";
 
 const control =
-  "w-full rounded-md border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-3 focus-visible:outline-accent";
+  "w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink transition-colors duration-150 placeholder:text-ink-3 focus:border-accent focus-visible:outline-accent";
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: (id: string) => ReactNode }) {
   const id = useId();

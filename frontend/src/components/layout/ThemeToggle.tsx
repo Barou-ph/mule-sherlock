@@ -17,7 +17,7 @@ export function ThemeToggle() {
           /* private mode: the choice just lasts for this page */
         }
       }}
-      className="inline-flex h-8 items-center gap-2 rounded-md border border-line-strong px-2.5 text-sm text-ink-2 hover:bg-surface-2 hover:text-ink"
+      className="inline-flex h-8 items-center gap-2 rounded-lg border border-line-strong bg-surface px-2.5 text-sm text-ink-2 transition-all duration-150 hover:border-accent/40 hover:bg-surface-2 hover:text-ink active:scale-[0.98]"
       aria-label={`Switch to ${next} theme`}
     >
       {theme === "dark" ? <Sun size={15} aria-hidden="true" /> : <Moon size={15} aria-hidden="true" />}

@@ -29,10 +29,13 @@ export const Account = z.object({
   account_opened_at: nullableString,
   risk_score: z.number(),
   risk_level: RiskLevel,
+  category: z.string(),
+  ml_score: z.number().nullable(),
+  anomaly_percentile: z.number().nullable(),
   transaction_count: z.number(),
   counterparties: z.number(),
-  total_inflow: z.number(),
-  total_outflow: z.number(),
+  total_inflow: z.number().nullable(),
+  total_outflow: z.number().nullable(),
   flags: z.array(z.string()),
   data_source: z.string(),
 });
@@ -183,6 +186,87 @@ export const AccountReport = z.object({
   generated_at: z.string(),
 });
 export type AccountReport = z.infer<typeof AccountReport>;
+
+// ---- rule evidence, model scores and reports ------------------------------------
+export const RuleEvidence = z.object({
+  code: z.string(),
+  title: z.string(),
+  points: z.number(),
+  description: z.string(),
+  metrics: z.record(z.string(), z.unknown()),
+  transaction_ids: z.array(z.string()),
+  transaction_count: z.number(),
+  evidence_truncated: z.boolean(),
+  related_accounts: z.array(z.string()),
+  adjustment: z.string(),
+});
+export type RuleEvidence = z.infer<typeof RuleEvidence>;
+
+export const ModelFactor = z.object({
+  feature: z.string(),
+  value: z.number(),
+  typical_value: z.number(),
+  z_score: z.number(),
+  importance: z.number(),
+  contribution: z.number(),
+  direction: z.string(),
+});
+
+export const MlBlock = z.union([
+  z.object({ available: z.literal(false), reason: z.string(), notice: z.string() }),
+  z.object({
+    available: z.literal(true),
+    model_version: z.string().nullable(),
+    ml_score: z.number(),
+    rank: z.number(),
+    ranked_accounts: z.number(),
+    anomaly_score: z.number(),
+    anomaly_percentile: z.number(),
+    top_factors: z.array(ModelFactor),
+    factors_note: z.string(),
+    notice: z.string(),
+  }),
+]);
+export type MlBlock = z.infer<typeof MlBlock>;
+
+export const SupportingTransaction = z.object({
+  transaction_id: z.string(),
+  timestamp: nullableString,
+  source_account_id: z.string(),
+  destination_account_id: z.string(),
+  amount: z.number(),
+  currency: z.string(),
+});
+
+export const AccountRisk = z.object({
+  account_id: z.string(),
+  risk_score: z.number(),
+  risk_level: RiskLevel,
+  category: z.string(),
+  category_label: z.string(),
+  rules: z.array(RuleEvidence),
+  adjustments: z.array(z.object({ code: z.string(), points: z.number(), description: z.string() })),
+  supporting_transactions: z.array(SupportingTransaction),
+  supporting_transactions_total: z.number(),
+  network_connections: z.array(
+    z.object({ account_id: z.string(), transaction_count: z.number(), total_amount: z.number(), directions: z.array(z.string()), flagged: z.boolean() }),
+  ),
+  explanation: z.string(),
+  ml: MlBlock,
+  detectors_skipped: z.record(z.string(), z.string()),
+  notice: z.string(),
+});
+export type AccountRisk = z.infer<typeof AccountRisk>;
+
+export const ReportCreated = z.object({
+  report_id: z.string(),
+  created_at: z.string(),
+  account_id: z.string(),
+  human_review_required: z.boolean(),
+  narrative: z.object({ source: z.string(), llm: z.object({ used: z.boolean(), reason: z.string().nullable().optional() }).passthrough() }).passthrough(),
+  evidence: z.array(z.object({ evidence_id: z.string() }).passthrough()),
+});
+export type ReportCreated = z.infer<typeof ReportCreated>;
 
 // ---- datasets and data quality ------------------------------------------------
 export const ProcessingSummary = z.object({

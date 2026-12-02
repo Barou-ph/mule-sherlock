@@ -7,7 +7,7 @@ const dateTimeFmt = new Intl.DateTimeFormat("en-GB", {
 const dateFmt = new Intl.DateTimeFormat("en-GB", { year: "numeric", month: "short", day: "2-digit", timeZone: "UTC" });
 
 export const formatInt = (n: number) => intFmt.format(n);
-export const formatAmount = (n: number) => amountFmt.format(n);
+export const formatAmount = (n: number | null | undefined) => (n == null ? "—" : amountFmt.format(n));
 export const formatCompact = (n: number) => compactFmt.format(n);
 
 function parse(iso: string | null | undefined): Date | null {

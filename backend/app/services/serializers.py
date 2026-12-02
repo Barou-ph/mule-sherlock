@@ -20,6 +20,10 @@ def records(df: pd.DataFrame) -> list[dict]:
     return out.to_dict("records")
 
 
+def _num(value, digits: int) -> float | None:
+    return None if value is None or pd.isna(value) else round(float(value), digits)
+
+
 def _text(value) -> str | None:
     return None if value is None or pd.isna(value) else str(value)
 
@@ -39,6 +43,9 @@ def account_payload(row: dict) -> dict:
         "account_opened_at": iso(row.get("account_opened_at")),
         "risk_score": int(row["risk_score"]),
         "risk_level": row["risk_level"],
+        "category": row.get("category") or "no_pattern",
+        "ml_score": _num(row.get("ml_score"), 4),
+        "anomaly_percentile": _num(row.get("anomaly_percentile"), 1),
         "transaction_count": int(row.get("transaction_count", 0)),
         "counterparties": int(row.get("counterparties", 0)),
         "total_inflow": None if row.get("total_inflow") is None else round(float(row["total_inflow"]), 2),

@@ -18,7 +18,7 @@ import { formatAmount, formatInt, titleCase } from "@/lib/format";
 import { flagLabel } from "@/lib/labels";
 
 const PAGE_SIZE = 25;
-const SORT_KEYS = ["risk_score", "transaction_count", "counterparties", "total_inflow", "total_outflow", "account_id"];
+const SORT_KEYS = ["risk_score", "ml_score", "transaction_count", "counterparties", "total_inflow", "total_outflow", "account_id"];
 
 export function AccountsView() {
   const url = useUrlState();
@@ -71,6 +71,7 @@ export function AccountsView() {
     },
     { key: "id", header: "Account", sortKey: "account_id", cell: (a) => <AccountLink id={a.account_id} /> },
     { key: "score", header: "Risk score", sortKey: "risk_score", cell: (a) => <RiskScore score={a.risk_score} level={a.risk_level} /> },
+    { key: "ml", header: "Model score", align: "right", sortKey: "ml_score", cell: (a) => (a.ml_score == null ? <span className="text-ink-3">—</span> : <span className="tabular">{a.ml_score.toFixed(2)}</span>) },
     { key: "level", header: "Level", cell: (a) => <RiskBadge level={a.risk_level} /> },
     { key: "type", header: "Type", cell: (a) => <span className="text-ink-2">{titleCase(a.account_type)} · {titleCase(a.account_status)}</span> },
     { key: "tx", header: "Transactions", align: "right", sortKey: "transaction_count", cell: (a) => formatInt(a.transaction_count) },

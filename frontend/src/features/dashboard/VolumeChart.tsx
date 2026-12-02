@@ -58,8 +58,28 @@ export function VolumeChart() {
                       );
                     }}
                   />
-                  <Line type="monotone" dataKey="transaction_count" stroke="var(--series-1)" strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--surface)", strokeWidth: 2 }} isAnimationActive={false} />
-                  <Line type="monotone" dataKey="high_risk_transaction_count" stroke="var(--series-2)" strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--surface)", strokeWidth: 2 }} isAnimationActive={false} />
+                  <Line
+                    type="monotone"
+                    dataKey="transaction_count"
+                    stroke="var(--series-1)"
+                    strokeWidth={2.5}
+                    dot={false}
+                    activeDot={{ r: 5, fill: "var(--series-1)", stroke: "var(--surface)", strokeWidth: 2 }}
+                    isAnimationActive={true}
+                    animationDuration={750}
+                    animationEasing="ease-out"
+                  />
+                  <Line
+                    type="monotone"
+                    dataKey="high_risk_transaction_count"
+                    stroke="var(--series-2)"
+                    strokeWidth={2.5}
+                    dot={false}
+                    activeDot={{ r: 5, fill: "var(--series-2)", stroke: "var(--surface)", strokeWidth: 2 }}
+                    isAnimationActive={true}
+                    animationDuration={850}
+                    animationEasing="ease-out"
+                  />
                 </LineChart>
               </ResponsiveContainer>
             </div>

@@ -12,7 +12,7 @@ import { EmptyState, ErrorState, LoadingBlock, Notice, ScoreNotice } from "@/com
 import { ActivityChart } from "@/features/accounts/ActivityChart";
 import { AccountTransactions } from "@/features/accounts/AccountTransactions";
 import { ConnectedAccounts } from "@/features/accounts/ConnectedAccounts";
-import { RiskExplanation } from "@/features/accounts/RiskExplanation";
+import { RiskEvidence } from "@/features/accounts/RiskEvidence";
 import { CasePicker } from "@/features/investigations/CasePicker";
 import { ApiError } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
@@ -23,7 +23,7 @@ import { formatAmount, formatDate, formatInt, titleCase } from "@/lib/format";
 
 export function AccountDetailView({ accountId }: { accountId: string }) {
   const account = useApi(`account:${accountId}`, (signal) => api.account(accountId, { signal }));
-  const report = useApi(`report:${accountId}`, (signal) => api.accountReport(accountId, { signal }));
+  const risk = useApi(`risk:${accountId}`, (signal) => api.accountRisk(accountId, { signal }));
   const history = useApi(`history:${accountId}`, (signal) => fetchAccountTransactions(accountId, signal));
   const network = useApi(`ego:${accountId}`, (signal) => api.accountNetwork(accountId, { max_nodes: 40 }, { signal }));
   const [counterparty, setCounterparty] = useState<string | null>(null);
@@ -94,10 +94,10 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
               ))}
             </dl>
           </Card>
-          {report.error != null ? (
-            <ErrorState error={report.error} onRetry={report.reload} />
-          ) : report.data ? (
-            <RiskExplanation report={report.data} />
+          {risk.error != null ? (
+            <ErrorState error={risk.error} onRetry={risk.reload} />
+          ) : risk.data ? (
+            <RiskEvidence risk={risk.data} />
           ) : (
             <Card title="Why this account was scored"><LoadingBlock label="Loading explanation" /></Card>
           )}

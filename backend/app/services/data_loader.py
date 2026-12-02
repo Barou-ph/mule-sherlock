@@ -124,6 +124,16 @@ def load_dataset() -> tuple[pd.DataFrame, pd.DataFrame, str, bool]:
     return _finalize(result.accounts), result.transactions, spec.source_label, directed
 
 
+def load_dataset_by_id(dataset_id: str) -> tuple[pd.DataFrame, pd.DataFrame, str, bool]:
+    """Like `load_dataset` for any known dataset, without making it active. Raises KeyError for an unknown id."""
+    spec = get_spec(dataset_id)
+    if spec is None:
+        raise KeyError(dataset_id)
+    result, directed = _process(spec.kind, str(spec.accounts_path), str(spec.transactions_path),
+                                _mtime(spec.accounts_path), _mtime(spec.transactions_path))[:2]
+    return _finalize(result.accounts), result.transactions, spec.source_label, directed
+
+
 def load_quality_report() -> dict:
     """Quality report for the active dataset (never includes ground-truth label statistics)."""
     spec = _active_spec()
@@ -152,7 +162,7 @@ def _process(kind: str, acc_path: str, tx_path: str, _acc_mtime: float, _tx_mtim
 def _finalize(accounts: pd.DataFrame) -> pd.DataFrame:
     out = accounts.copy()
     # Source-supplied flags are not part of the canonical schema; keep neutral
-    # columns so the legacy scorer keeps working until it is rebuilt in Phase 2.
+    # columns that the scorer reads (an adapter may set them for datasets that carry such flags).
     out["source_suspicious"] = False
     out["source_fraud"] = False
     return out

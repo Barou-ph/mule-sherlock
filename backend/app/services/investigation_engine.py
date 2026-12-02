@@ -9,10 +9,7 @@ def make_report(account: dict) -> dict:
         findings.append({
             "code": flag,
             "description": _describe(flag),
-            "severity": "high" if flag in {
-                "HIGH_PASS_THROUGH_RATIO", "HIGH_FAN_IN_AND_FAN_OUT",
-                "MANY_COUNTERPARTIES"
-            } else "medium"
+            "severity": "high" if flag in {"RAPID_PASS_THROUGH", "CIRCULAR_FLOW"} else "medium"
         })
     if not findings:
         findings.append({"code": "NO_STRONG_RULE_SIGNAL",
@@ -46,14 +43,15 @@ def make_report(account: dict) -> dict:
 
 def _describe(code: str) -> str:
     descriptions = {
-        "MANY_COUNTERPARTIES": "The account interacts with a comparatively large number of distinct counterparties.",
-        "ELEVATED_COUNTERPARTIES": "The account interacts with an elevated number of distinct counterparties.",
-        "HIGH_TRANSACTION_ACTIVITY": "The account has a high transaction count in the available dataset.",
-        "ELEVATED_TRANSACTION_ACTIVITY": "The account has an elevated transaction count in the available dataset.",
-        "HIGH_PASS_THROUGH_RATIO": "A high proportion of incoming value is followed by outgoing value in the directed dataset.",
-        "HIGH_FAN_IN_AND_FAN_OUT": "The account has many distinct incoming and outgoing counterparties.",
-        "SOURCE_SUSPICIOUS_FLAG": "The source dataset marks this account with a suspicious indicator.",
-        "SOURCE_FRAUD_FLAG": "The source dataset contains a fraud indicator for this account.",
-        "NO_STRONG_RULE_SIGNAL": "No configured high-risk rule was triggered."
+        "FAN_IN": "The account received payments from many distinct senders within a short window.",
+        "FAN_OUT": "The account paid many distinct recipients within a short window.",
+        "MANY_COUNTERPARTIES": "The account exchanged value with many distinct counterparties within a short window.",
+        "RAPID_PASS_THROUGH": "A large share of incoming value left the account again within a short delay.",
+        "CIRCULAR_FLOW": "Transactions form a time-respecting cycle that returns to this account.",
+        "BURST_ACTIVITY": "Many transactions occurred in a short window compared with the account's usual rate.",
+        "SUSPICIOUS_CLUSTER": "The account is directly linked to other accounts flagged by pattern rules.",
+        "SOURCE_SUSPICIOUS": "The source dataset marks this account with a suspicious indicator.",
+        "SOURCE_FRAUD": "The source dataset contains a fraud indicator for this account.",
+        "NO_STRONG_RULE_SIGNAL": "No configured pattern rule was triggered.",
     }
     return descriptions.get(code, code.replace("_", " ").title())

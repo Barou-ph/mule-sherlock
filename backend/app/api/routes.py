@@ -41,7 +41,7 @@ def dashboard_summary():
     }
 
 
-SORT_FIELDS = {"risk_score", "transaction_count", "counterparties", "total_inflow", "total_outflow", "account_id"}
+SORT_FIELDS = {"risk_score", "ml_score", "anomaly_percentile", "transaction_count", "counterparties", "total_inflow", "total_outflow", "account_id"}
 
 
 @router.get("/accounts")

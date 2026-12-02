@@ -38,7 +38,24 @@ Upload limits: `.csv` only, UTF-8, non-empty, required columns present, at most 
 | `GET /accounts/{id}` | One account with its score and `flags` |
 | `GET /accounts/{id}/transactions` | `limit` (max 500) |
 | `GET /accounts/{id}/network` | `max_nodes`, `start`, `end`, `min_amount`, `max_amount`. Focus account plus its most active counterparties |
+| `GET /accounts/{id}/risk` | Explainable risk: `risk_score`, `risk_level`, `category`, `rules[]` (code, title, points, description, metrics, `transaction_ids`, `related_accounts`), `adjustments`, `supporting_transactions`, `network_connections`, `explanation`, `ml` (`available`, rank, scores, `top_factors`), `detectors_skipped`, `notice` |
 | `POST /investigations/{id}/report` | Legacy deterministic single-account report |
+
+Account objects also carry `category`, `ml_score` and `anomaly_percentile` (both `null` without a model), and `total_inflow`/`total_outflow` are `null` when direction is unknown. `flag` and `sort` accept the rule codes `FAN_IN`, `FAN_OUT`, `MANY_COUNTERPARTIES`, `RAPID_PASS_THROUGH`, `CIRCULAR_FLOW`, `BURST_ACTIVITY`, `SUSPICIOUS_CLUSTER`; `sort` also accepts `ml_score` and `anomaly_percentile`.
+
+## Analysis, models, statistics, reports
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /analysis` | Body `{dataset_id?, config?}`. Runs the analysis on the active dataset (other ids give 409), stores it, returns 201 with `analysis_id` (`AN-0001`), `config`, `summary`. A partial `config` (see graph-analytics.md) is validated: unknown or negative values give 422. Custom configurations apply to this stored result only |
+| `GET /analysis/{id}` | Stored run. `risk_level`, `page`, `page_size` (max 200) page the `results` (accounts with a score above zero) |
+| `GET /datasets/{id}/statistics` | Counts, period, amount distribution, currencies, account types, pair statistics. No labels |
+| `GET /models/current` | `available`, version, training description, stored metrics and notice, or `available: false` with the reason |
+| `GET /investigations/{id}/paths` | Candidate paths between the case's accounts (at most 8). `window_hours`, `max_hops`, `max_paths_per_pair` |
+| `POST /reports` | Body `{account_id, investigation_id?, use_language_model?}`. 201 with the stored report (13 sections, evidence list, `human_review_required`). Unknown account or case gives 404 |
+| `GET /reports/{id}`, `GET /reports` | `format=json` (default) or `html`; the list takes `account_id`, `limit` |
+
+Unhandled errors return `500 {"detail": "Internal server error"}`.
 
 ## Network and transactions
 
