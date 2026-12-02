@@ -5,6 +5,7 @@ import { Maximize2, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import type { NetworkEdge, NetworkNode } from "@/lib/api/schemas";
 import { useTheme } from "@/lib/hooks/useTheme";
+import { useI18n } from "@/lib/i18n/useLang";
 
 export interface PathHighlight {
   /** Account ids along the path, in order. */
@@ -120,6 +121,7 @@ export function NetworkCanvas({
   const cyRef = useRef<Core | null>(null);
   const handlers = useRef({ onSelectNode, onSelectEdge });
   const theme = useTheme();
+  const { t } = useI18n();
 
   useEffect(() => {
     handlers.current = { onSelectNode, onSelectEdge };
@@ -263,18 +265,18 @@ export function NetworkCanvas({
         ref={containerRef}
         className="h-full w-full"
         role="img"
-        aria-label="Transaction network graph. The account list next to it offers the same accounts in text form."
+        aria-label={t.networkCanvas.ariaLabel}
       />
       {nodes.length === 0 && (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-ink-3">
-          No accounts to draw for the current filters.
+          {t.networkCanvas.empty}
         </p>
       )}
       {!compact && (
         <div className="absolute right-2.5 top-2.5 flex flex-col gap-1.5">
-          <ControlButton label="Zoom in" onClick={() => zoomBy(1.3)}><ZoomIn size={15} aria-hidden="true" /></ControlButton>
-          <ControlButton label="Zoom out" onClick={() => zoomBy(1 / 1.3)}><ZoomOut size={15} aria-hidden="true" /></ControlButton>
-          <ControlButton label="Fit to view" onClick={fitView}><Maximize2 size={15} aria-hidden="true" /></ControlButton>
+          <ControlButton label={t.networkCanvas.zoomIn} onClick={() => zoomBy(1.3)}><ZoomIn size={15} aria-hidden="true" /></ControlButton>
+          <ControlButton label={t.networkCanvas.zoomOut} onClick={() => zoomBy(1 / 1.3)}><ZoomOut size={15} aria-hidden="true" /></ControlButton>
+          <ControlButton label={t.networkCanvas.fitView} onClick={fitView}><Maximize2 size={15} aria-hidden="true" /></ControlButton>
         </div>
       )}
     </div>
@@ -296,22 +298,23 @@ function ControlButton({ label, onClick, children }: { label: string; onClick: (
 }
 
 export function NetworkLegend({ directed }: { directed: boolean }) {
+  const { t } = useI18n();
   const items = [
-    { shape: "rotate-45 rounded-[2px]", color: "bg-high", label: "High risk" },
-    { shape: "rounded-[4px]", color: "bg-medium", label: "Medium risk" },
-    { shape: "rounded-full", color: "bg-low", label: "Low risk" },
+    { shape: "rotate-45 rounded-[2px]", color: "bg-high", label: t.networkCanvas.legendHigh },
+    { shape: "rounded-[4px]", color: "bg-medium", label: t.networkCanvas.legendMed },
+    { shape: "rounded-full", color: "bg-low", label: t.networkCanvas.legendLow },
   ];
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2" aria-label="Legend">
+    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-2" aria-label={t.common.legend}>
       {items.map((i) => (
         <li key={i.label} className="flex items-center gap-1.5">
           <span className={`inline-block h-3 w-3 ${i.shape} ${i.color}`} aria-hidden="true" />
           {i.label}
         </li>
       ))}
-      <li>Node size: transaction count</li>
-      <li>Edge width: amount transferred</li>
-      <li>{directed ? "Arrow: from sender to receiver" : "Direction unknown in this dataset"}</li>
+      <li>{t.networkCanvas.legendSize}</li>
+      <li>{t.networkCanvas.legendWidth}</li>
+      <li>{directed ? t.networkCanvas.legendDirected : t.networkCanvas.legendUndirected}</li>
     </ul>
   );
 }

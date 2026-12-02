@@ -19,11 +19,13 @@ import type { CandidatePath, NetworkNode, RiskLevel } from "@/lib/api/schemas";
 import { useApi } from "@/lib/hooks/useApi";
 import { useUrlState } from "@/lib/hooks/useUrlState";
 import { formatInt, toUtcIso } from "@/lib/format";
-import { RISK_LEVELS, RISK_META } from "@/lib/risk";
+import { useI18n } from "@/lib/i18n/useLang";
+import { RISK_LEVELS, riskLabel } from "@/lib/risk";
 
 type Tab = "selection" | "paths" | "accounts";
 
 export function NetworkView() {
+  const { lang, t } = useI18n();
   const url = useUrlState();
   const focus = url.get("focus");
   const start = url.get("start");
@@ -134,10 +136,10 @@ export function NetworkView() {
   }
 
   const listColumns: Column<NetworkNode>[] = [
-    { key: "id", header: "Account", cell: (n) => <AccountLink id={n.id} /> },
-    { key: "risk", header: "Risk", cell: (n) => <RiskBadge level={n.risk_level} /> },
-    { key: "score", header: "Score", align: "right", cell: (n) => n.risk_score },
-    { key: "tx", header: "Transactions", align: "right", cell: (n) => formatInt(n.transaction_count) },
+    { key: "id", header: t.networkPage.colAccount, cell: (n) => <AccountLink id={n.id} /> },
+    { key: "risk", header: t.networkPage.colRisk, cell: (n) => <RiskBadge level={n.risk_level} /> },
+    { key: "score", header: t.networkPage.colScore, align: "right", cell: (n) => n.risk_score },
+    { key: "tx", header: t.networkPage.colTx, align: "right", cell: (n) => formatInt(n.transaction_count) },
   ];
 
   const filtersActive = Boolean(start || end || minAmount || maxAmount) || levels.size < 3 || accountType !== "";
@@ -145,9 +147,9 @@ export function NetworkView() {
   return (
     <>
       <PageHeader
-        title="Transaction network explorer"
-        subtitle={focus ? <>Showing <span className="font-mono">{focus}</span> and its busiest counterparties.</> : "Showing the highest-scored accounts and their busiest counterparties. Search for any account to explore its own network."}
-        actions={focus ? <Button onClick={() => { resetView(); url.set({ focus: null }); }}>Back to overview</Button> : undefined}
+        title={t.networkPage.title}
+        subtitle={focus ? <>{t.networkPage.showing} <span className="font-mono">{focus}</span> {t.networkPage.subtitleFocus}</> : t.networkPage.subtitleOverview}
+        actions={focus ? <Button onClick={() => { resetView(); url.set({ focus: null }); }}>{t.networkPage.backOverview}</Button> : undefined}
       />
 
       <div className="space-y-4">
@@ -157,29 +159,29 @@ export function NetworkView() {
             if (matchIds.length === 1) pickNode(matchIds[0]);
           }}>
             <div className="sm:col-span-2">
-              <Field label="Find an account" hint="Matches in the current view are highlighted. Not in view? Explore it directly.">
+              <Field label={t.networkPage.findLabel} hint={t.networkPage.findHint}>
                 {(id) => (
                   <div className="flex gap-2">
-                    <TextInput id={id} type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Account id, for example ACC000006" />
-                    <Button type="button" onClick={() => search.trim() && explore(search.trim())} disabled={!search.trim()}><Search size={15} aria-hidden="true" /> Explore</Button>
+                    <TextInput id={id} type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t.networkPage.findPlaceholder} />
+                    <Button type="button" onClick={() => search.trim() && explore(search.trim())} disabled={!search.trim()}><Search size={15} aria-hidden="true" /> {t.networkPage.explore}</Button>
                   </div>
                 )}
               </Field>
-              {needle.length >= 2 && <p className="mt-1 text-xs text-ink-2" role="status">{matchIds.length} match{matchIds.length === 1 ? "" : "es"} in view{matchIds.length > 0 ? `: ${matchIds.slice(0, 4).join(", ")}${matchIds.length > 4 ? "…" : ""}` : ""}</p>}
+              {needle.length >= 2 && <p className="mt-1 text-xs text-ink-2" role="status">{t.networkPage.matchesInView(matchIds.length)}{matchIds.length > 0 ? `: ${matchIds.slice(0, 4).join(", ")}${matchIds.length > 4 ? "…" : ""}` : ""}</p>}
             </div>
-            <Field label="From date">{(id) => <TextInput id={id} type="date" value={start} onChange={(e) => url.set({ start: e.target.value })} />}</Field>
-            <Field label="To date">{(id) => <TextInput id={id} type="date" value={end} onChange={(e) => url.set({ end: e.target.value })} />}</Field>
-            <Field label="Smallest transfer">{(id) => <TextInput id={id} type="number" min="0" step="any" value={minAmount} onChange={(e) => url.set({ min_amount: e.target.value })} placeholder="No minimum" />}</Field>
-            <Field label="Largest transfer">{(id) => <TextInput id={id} type="number" min="0" step="any" value={maxAmount} onChange={(e) => url.set({ max_amount: e.target.value })} placeholder="No maximum" />}</Field>
-            <Field label="Account type">
+            <Field label={t.networkPage.fromDate}>{(id) => <TextInput id={id} type="date" value={start} onChange={(e) => url.set({ start: e.target.value })} />}</Field>
+            <Field label={t.networkPage.toDate}>{(id) => <TextInput id={id} type="date" value={end} onChange={(e) => url.set({ end: e.target.value })} />}</Field>
+            <Field label={t.networkPage.minAmount}>{(id) => <TextInput id={id} type="number" min="0" step="any" value={minAmount} onChange={(e) => url.set({ min_amount: e.target.value })} placeholder={t.networkPage.noMin} />}</Field>
+            <Field label={t.networkPage.maxAmount}>{(id) => <TextInput id={id} type="number" min="0" step="any" value={maxAmount} onChange={(e) => url.set({ max_amount: e.target.value })} placeholder={t.networkPage.noMax} />}</Field>
+            <Field label={t.networkPage.accountType}>
               {(id) => (
                 <Select id={id} value={accountType} onChange={(e) => setAccountType(e.target.value)}>
-                  <option value="">All types</option>
-                  {accountTypes.map((t) => <option key={t} value={t}>{t.charAt(0) + t.slice(1).toLowerCase()}</option>)}
+                  <option value="">{t.networkPage.allTypes}</option>
+                  {accountTypes.map((tp) => <option key={tp} value={tp}>{tp.charAt(0) + tp.slice(1).toLowerCase()}</option>)}
                 </Select>
               )}
             </Field>
-            <Field label="Accounts shown (max)">
+            <Field label={t.networkPage.maxAccounts}>
               {(id) => (
                 <Select id={id} value={String(maxNodes)} onChange={(e) => url.set({ max_nodes: e.target.value })}>
                   {[30, 60, 100, 150].map((n) => <option key={n} value={n}>{n}</option>)}
@@ -187,18 +189,18 @@ export function NetworkView() {
               )}
             </Field>
             <fieldset className="sm:col-span-2">
-              <legend className="mb-1 text-sm font-medium">Risk levels shown</legend>
+              <legend className="mb-1 text-sm font-medium">{t.networkPage.riskLevelsShown}</legend>
               <div className="flex flex-wrap gap-x-4 gap-y-1">
                 {RISK_LEVELS.map((l) => (
                   <label key={l} className="inline-flex items-center gap-1.5 text-sm">
                     <input type="checkbox" className="h-4 w-4 accent-[var(--accent)]" checked={levels.has(l)} onChange={() => toggleLevel(l)} />
-                    {RISK_META[l].label}
+                    {riskLabel(l, lang)}
                   </label>
                 ))}
               </div>
             </fieldset>
             <div className="flex items-end sm:col-span-2 lg:col-span-4">
-              <Button type="button" disabled={!filtersActive} onClick={() => { setLevels(new Set(RISK_LEVELS)); setAccountType(""); url.set({ start: null, end: null, min_amount: null, max_amount: null }); }}>Reset filters</Button>
+              <Button type="button" disabled={!filtersActive} onClick={() => { setLevels(new Set(RISK_LEVELS)); setAccountType(""); url.set({ start: null, end: null, min_amount: null, max_amount: null }); }}>{t.common.resetFilters}</Button>
             </div>
           </form>
         </Card>
@@ -206,10 +208,10 @@ export function NetworkView() {
         {net.error != null ? (
           <ErrorState error={net.error} onRetry={net.reload} />
         ) : !data ? (
-          <LoadingBlock rows={8} label="Loading network" />
+          <LoadingBlock rows={8} label={t.networkPage.loading} />
         ) : (
           <>
-            {!data.directed && <Notice tone="warning" title="Direction is unknown in this dataset">The files do not say who sent and who received, so edges have no arrows.</Notice>}
+            {!data.directed && <Notice tone="warning" title={t.networkPage.unknownDirTitle}>{t.networkPage.unknownDirBody}</Notice>}
             {data.note && <Notice>{data.note}</Notice>}
             <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_26rem]">
               <div className="min-w-0 space-y-3">
@@ -229,18 +231,18 @@ export function NetworkView() {
                 </div>
                 <NetworkLegend directed={data.directed} />
                 <p className="text-sm text-ink-2 tabular" role="status">
-                  {formatInt(view.nodes.length)} accounts and {formatInt(view.edges.length)} links drawn
-                  {data.filtered_transaction_count !== undefined && <> from {formatInt(data.filtered_transaction_count)} transactions that pass the date and amount filters</>}.
-                  {data.truncated && <> The view is limited to the most active accounts ({formatInt(data.total_candidates)} candidates). Raise the limit or narrow the dates to see more.</>}
+                  {t.networkPage.drawnSummary(formatInt(view.nodes.length), formatInt(view.edges.length))}
+                  {data.filtered_transaction_count !== undefined && <> {t.networkPage.fromTx(formatInt(data.filtered_transaction_count))}</>}.
+                  {data.truncated && <> {t.networkPage.truncatedNote(formatInt(data.total_candidates))}</>}
                 </p>
               </div>
 
-              <aside className="min-w-0 space-y-3" aria-label="Details">
+              <aside className="min-w-0 space-y-3" aria-label={t.networkPage.tabSelection}>
                 <Segmented
-                  label="Details panel"
+                  label={t.networkPage.tabSelection}
                   value={tab}
                   onChange={setTab}
-                  options={[{ value: "selection", label: "Selection" }, { value: "paths", label: "Paths" }, { value: "accounts", label: "Accounts" }]}
+                  options={[{ value: "selection", label: t.networkPage.tabSelection }, { value: "paths", label: t.networkPage.tabPaths }, { value: "accounts", label: t.networkPage.tabAccounts }]}
                 />
                 <Card bodyClassName="p-4">
                   {tab === "selection" && (
@@ -249,7 +251,7 @@ export function NetworkView() {
                     ) : selectedEdge ? (
                       <EdgeInspector key={selectedEdge.id} edge={selectedEdge} directed={data.directed} />
                     ) : (
-                      <EmptyState title="Nothing selected">Select an account to see its details, or a link to see the transactions behind it.</EmptyState>
+                      <EmptyState title={t.networkPage.nothingTitle}>{t.networkPage.nothingBody}</EmptyState>
                     )
                   )}
                   {tab === "paths" && (
@@ -266,11 +268,11 @@ export function NetworkView() {
                   )}
                   {tab === "accounts" && (
                     view.nodes.length === 0 ? (
-                      <EmptyState title="No accounts in view" />
+                      <EmptyState title={t.networkPage.noAccountsInView} />
                     ) : (
                       <div className="max-h-[34rem] overflow-auto">
                         <DataTable
-                          caption="Accounts in the current network view"
+                          caption={t.networkPage.tabAccounts}
                           columns={listColumns}
                           rows={[...view.nodes].sort((a, b) => b.risk_score - a.risk_score || a.id.localeCompare(b.id))}
                           rowKey={(n) => n.id}

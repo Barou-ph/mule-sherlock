@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Field, TextArea, TextInput } from "@/components/ui/Form";
 import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
+import { useI18n } from "@/lib/i18n/useLang";
 
 export function CreateCaseForm({
   accountIds,
@@ -16,6 +17,7 @@ export function CreateCaseForm({
   onCancel?: () => void;
   defaultTitle?: string;
 }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [title, setTitle] = useState(defaultTitle);
   const [description, setDescription] = useState("");
@@ -25,7 +27,7 @@ export function CreateCaseForm({
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!title.trim()) {
-      setError("Give the case a title.");
+      setError(t.createCase.titleRequired);
       return;
     }
     setBusy(true);
@@ -41,15 +43,15 @@ export function CreateCaseForm({
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Case title">{(id) => <TextInput id={id} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />}</Field>
-      <Field label="Description (optional)" hint="What made these accounts worth a closer look?">
+      <Field label={t.createCase.titleLabel}>{(id) => <TextInput id={id} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} required />}</Field>
+      <Field label={t.createCase.descLabel} hint={t.createCase.descHint}>
         {(id) => <TextArea id={id} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={2000} />}
       </Field>
-      <p className="text-sm text-ink-2">{accountIds.length === 0 ? "No accounts yet. You can add them later." : `${accountIds.length} account${accountIds.length === 1 ? "" : "s"} will be added.`}</p>
+      <p className="text-sm text-ink-2">{accountIds.length === 0 ? t.createCase.noAccounts : t.createCase.someAccounts(accountIds.length)}</p>
       {error && <p role="alert" className="text-sm text-high">{error}</p>}
       <div className="flex gap-2">
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? "Creating…" : "Create case"}</Button>
-        {onCancel && <Button onClick={onCancel} disabled={busy}>Cancel</Button>}
+        <Button type="submit" variant="primary" disabled={busy}>{busy ? t.createCase.creating : t.createCase.create}</Button>
+        {onCancel && <Button onClick={onCancel} disabled={busy}>{t.common.cancel}</Button>}
       </div>
     </form>
   );

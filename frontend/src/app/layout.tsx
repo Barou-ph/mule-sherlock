@@ -8,12 +8,12 @@ export const metadata: Metadata = {
   description: "Evidence-oriented investigation of mule-like account behavior in transaction networks.",
 };
 
-// Applies the saved theme before first paint so there is no light/dark flash.
-const THEME_SCRIPT = `try{var t=localStorage.getItem("ms-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}`;
+// Applies the saved theme and language before first paint so there is no flash.
+const THEME_SCRIPT = `try{var t=localStorage.getItem("ms-theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;var l=localStorage.getItem("ms-lang");if(l==="vi"||l==="en"){document.documentElement.dataset.lang=l;document.documentElement.lang=l;}}catch(e){}`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="vi" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>
@@ -30,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           href="#content"
           className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-ink"
         >
-          Skip to content
+          Chuyển đến nội dung chính
         </a>
         <Suspense fallback={<div className="h-14 border-b border-line bg-surface lg:h-screen lg:w-64 lg:border-r" />}>
           <Sidebar />

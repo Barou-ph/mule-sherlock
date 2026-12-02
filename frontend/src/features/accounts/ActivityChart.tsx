@@ -7,22 +7,24 @@ import { EmptyState } from "@/components/ui/States";
 import type { Transaction } from "@/lib/api/schemas";
 import { bucketFlows } from "@/lib/activity";
 import { formatAmount, formatCompact, formatDate, formatInt } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/useLang";
 
 export function ActivityChart({ accountId, transactions, capped, total }: { accountId: string; transactions: Transaction[]; capped: boolean; total: number }) {
+  const { t } = useI18n();
   const { bucket, points } = bucketFlows(transactions, accountId);
   if (points.length === 0) {
-    return <EmptyState title="No transactions for this account">The account has no completed transactions in the active dataset.</EmptyState>;
+    return <EmptyState title={t.activityChart.emptyTitle}>{t.activityChart.emptyBody}</EmptyState>;
   }
   const data = points.map((p) => ({ ...p, label: formatDate(p.start).replace(/ \d{4}$/, "") }));
   return (
     <ChartCard
-      title="Activity timeline"
-      description={`Money in and money out per ${bucket === "week" ? "week (starting Monday)" : "day"}, all times UTC.`}
+      title={t.activityChart.title}
+      description={bucket === "week" ? t.activityChart.descWeek : t.activityChart.descDay}
       legend={[
-        { label: "Received", color: "var(--series-1)" },
-        { label: "Sent", color: "var(--series-2)" },
+        { label: t.activityChart.received, color: "var(--series-1)" },
+        { label: t.activityChart.sent, color: "var(--series-2)" },
       ]}
-      footnote={capped ? `Showing the first ${formatInt(transactions.length)} of ${formatInt(total)} transactions.` : undefined}
+      footnote={capped ? t.activityChart.cappedFoot(formatInt(transactions.length), formatInt(total)) : undefined}
       chart={
         <div className="h-64 w-full">
           <ResponsiveContainer width="100%" height="100%">
@@ -37,17 +39,17 @@ export function ActivityChart({ accountId, transactions, capped, total }: { acco
                   const p = payload[0].payload as (typeof data)[number];
                   return (
                     <ChartTooltipBody
-                      title={bucket === "week" ? `Week of ${formatDate(p.start)}` : formatDate(p.start)}
+                      title={bucket === "week" ? t.activityChart.weekOf(formatDate(p.start)) : formatDate(p.start)}
                       rows={[
-                        { label: `Received (${p.inCount})`, value: formatAmount(p.inflow), color: "var(--series-1)" },
-                        { label: `Sent (${p.outCount})`, value: formatAmount(p.outflow), color: "var(--series-2)" },
+                        { label: `${t.activityChart.received} (${p.inCount})`, value: formatAmount(p.inflow), color: "var(--series-1)" },
+                        { label: `${t.activityChart.sent} (${p.outCount})`, value: formatAmount(p.outflow), color: "var(--series-2)" },
                       ]}
                     />
                   );
                 }}
               />
-              <Bar dataKey="inflow" fill="var(--series-1)" radius={[3, 3, 0, 0]} maxBarSize={16} isAnimationActive={false} />
-              <Bar dataKey="outflow" fill="var(--series-2)" radius={[3, 3, 0, 0]} maxBarSize={16} isAnimationActive={false} />
+              <Bar dataKey="inflow" fill="var(--series-1)" radius={[3, 3, 0, 0]} maxBarSize={16} isAnimationActive={true} animationDuration={600} />
+              <Bar dataKey="outflow" fill="var(--series-2)" radius={[3, 3, 0, 0]} maxBarSize={16} isAnimationActive={true} animationDuration={650} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -55,12 +57,12 @@ export function ActivityChart({ accountId, transactions, capped, total }: { acco
       table={
         <div className="max-h-80 overflow-auto">
           <table className="w-full text-sm">
-            <caption className="sr-only">Money received and sent per period</caption>
+            <caption className="sr-only">{t.activityChart.title}</caption>
             <thead className="sticky top-0 bg-surface text-left text-ink-2">
               <tr>
-                <th className="py-1.5 font-medium">Period start</th>
-                <th className="py-1.5 text-right font-medium">Received</th>
-                <th className="py-1.5 text-right font-medium">Sent</th>
+                <th className="py-1.5 font-medium">{t.activityChart.periodStart}</th>
+                <th className="py-1.5 text-right font-medium">{t.activityChart.received}</th>
+                <th className="py-1.5 text-right font-medium">{t.activityChart.sent}</th>
               </tr>
             </thead>
             <tbody>

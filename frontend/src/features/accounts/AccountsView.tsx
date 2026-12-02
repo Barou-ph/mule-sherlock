@@ -15,12 +15,14 @@ import type { Account, RiskLevel } from "@/lib/api/schemas";
 import { useApi } from "@/lib/hooks/useApi";
 import { useUrlState } from "@/lib/hooks/useUrlState";
 import { formatAmount, formatInt, titleCase } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/useLang";
 import { flagLabel } from "@/lib/labels";
 
 const PAGE_SIZE = 25;
 const SORT_KEYS = ["risk_score", "ml_score", "transaction_count", "counterparties", "total_inflow", "total_outflow", "account_id"];
 
 export function AccountsView() {
+  const { lang, t } = useI18n();
   const url = useUrlState();
   const search = url.get("search");
   const level = url.get("risk_level") as RiskLevel | "";
@@ -57,7 +59,7 @@ export function AccountsView() {
   const columns: Column<Account>[] = [
     {
       key: "select",
-      header: "Select",
+      header: t.accounts.colSelect,
       cell: (a) => (
         <input
           type="checkbox"
@@ -65,29 +67,29 @@ export function AccountsView() {
           checked={selected.has(a.account_id)}
           onChange={() => toggle(a.account_id)}
           onClick={(e) => e.stopPropagation()}
-          aria-label={`Select account ${a.account_id}`}
+          aria-label={t.accounts.selectAria(a.account_id)}
         />
       ),
     },
-    { key: "id", header: "Account", sortKey: "account_id", cell: (a) => <AccountLink id={a.account_id} /> },
-    { key: "score", header: "Risk score", sortKey: "risk_score", cell: (a) => <RiskScore score={a.risk_score} level={a.risk_level} /> },
-    { key: "ml", header: "Model score", align: "right", sortKey: "ml_score", cell: (a) => (a.ml_score == null ? <span className="text-ink-3">—</span> : <span className="tabular">{a.ml_score.toFixed(2)}</span>) },
-    { key: "level", header: "Level", cell: (a) => <RiskBadge level={a.risk_level} /> },
-    { key: "type", header: "Type", cell: (a) => <span className="text-ink-2">{titleCase(a.account_type)} · {titleCase(a.account_status)}</span> },
-    { key: "tx", header: "Transactions", align: "right", sortKey: "transaction_count", cell: (a) => formatInt(a.transaction_count) },
-    { key: "cp", header: "Counterparties", align: "right", sortKey: "counterparties", cell: (a) => formatInt(a.counterparties) },
-    { key: "in", header: "Inflow", align: "right", sortKey: "total_inflow", cell: (a) => formatAmount(a.total_inflow) },
-    { key: "out", header: "Outflow", align: "right", sortKey: "total_outflow", cell: (a) => formatAmount(a.total_outflow) },
+    { key: "id", header: t.accounts.colAccount, sortKey: "account_id", cell: (a) => <AccountLink id={a.account_id} /> },
+    { key: "score", header: t.accounts.colScore, sortKey: "risk_score", cell: (a) => <RiskScore score={a.risk_score} level={a.risk_level} /> },
+    { key: "ml", header: t.accounts.colMl, align: "right", sortKey: "ml_score", cell: (a) => (a.ml_score == null ? <span className="text-ink-3">—</span> : <span className="tabular">{a.ml_score.toFixed(2)}</span>) },
+    { key: "level", header: t.accounts.colLevel, cell: (a) => <RiskBadge level={a.risk_level} /> },
+    { key: "type", header: t.accounts.colType, cell: (a) => <span className="text-ink-2">{titleCase(a.account_type)} · {titleCase(a.account_status)}</span> },
+    { key: "tx", header: t.accounts.colTx, align: "right", sortKey: "transaction_count", cell: (a) => formatInt(a.transaction_count) },
+    { key: "cp", header: t.accounts.colCp, align: "right", sortKey: "counterparties", cell: (a) => formatInt(a.counterparties) },
+    { key: "in", header: t.accounts.colIn, align: "right", sortKey: "total_inflow", cell: (a) => formatAmount(a.total_inflow) },
+    { key: "out", header: t.accounts.colOut, align: "right", sortKey: "total_outflow", cell: (a) => formatAmount(a.total_outflow) },
     {
       key: "flags",
-      header: "Triggered patterns",
+      header: t.accounts.colFlags,
       className: "min-w-64",
       cell: (a) => (
         <ul className="flex flex-wrap gap-1">
           {a.flags.filter((f) => f !== "NO_STRONG_RULE_SIGNAL").map((f) => (
-            <li key={f} className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-ink-2">{flagLabel(f)}</li>
+            <li key={f} className="rounded bg-surface-2 px-1.5 py-0.5 text-xs text-ink-2">{flagLabel(f, lang)}</li>
           ))}
-          {a.flags.every((f) => f === "NO_STRONG_RULE_SIGNAL") && <li className="text-xs text-ink-3">None</li>}
+          {a.flags.every((f) => f === "NO_STRONG_RULE_SIGNAL") && <li className="text-xs text-ink-3">{t.common.none}</li>}
         </ul>
       ),
     },
@@ -98,21 +100,21 @@ export function AccountsView() {
   return (
     <>
       <PageHeader
-        title="Suspicious accounts"
-        subtitle="Accounts ranked by review priority. Open one to see why it scored the way it did and which transactions are behind it."
+        title={t.accounts.title}
+        subtitle={t.accounts.subtitle}
       />
       <div className="space-y-4">
         <ScoreNotice />
         <Card>
           <form role="search" className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(e) => e.preventDefault()}>
-            <Field label="Search account id">
+            <Field label={t.accounts.searchLabel}>
               {(id) => (
                 <TextInput
                   id={id}
                   type="search"
                   key={search}
                   defaultValue={search}
-                  placeholder="For example ACC0000"
+                  placeholder={t.accounts.searchPlaceholder}
                   onChange={(e) => {
                     const value = e.target.value;
                     if (timer.current) clearTimeout(timer.current);
@@ -121,27 +123,27 @@ export function AccountsView() {
                 />
               )}
             </Field>
-            <Field label="Risk level">
+            <Field label={t.accounts.riskLevelLabel}>
               {(id) => (
                 <Select id={id} value={level} onChange={(e) => url.set({ risk_level: e.target.value })}>
-                  <option value="">All levels</option>
-                  <option value="HIGH">High risk</option>
-                  <option value="MEDIUM">Medium risk</option>
-                  <option value="LOW">Low risk</option>
+                  <option value="">{t.accounts.allLevels}</option>
+                  <option value="HIGH">{t.risk.HIGH}</option>
+                  <option value="MEDIUM">{t.risk.MEDIUM}</option>
+                  <option value="LOW">{t.risk.LOW}</option>
                 </Select>
               )}
             </Field>
-            <Field label="Triggered pattern">
+            <Field label={t.accounts.patternLabel}>
               {(id) => (
                 <Select id={id} value={flag} onChange={(e) => url.set({ flag: e.target.value })}>
-                  <option value="">Any pattern</option>
-                  {flagOptions.map((f) => <option key={f} value={f}>{flagLabel(f)}</option>)}
+                  <option value="">{t.accounts.anyPattern}</option>
+                  {flagOptions.map((f) => <option key={f} value={f}>{flagLabel(f, lang)}</option>)}
                 </Select>
               )}
             </Field>
             <div className="flex items-end">
               <Button onClick={() => url.set({ search: null, risk_level: null, flag: null, sort: null, order: null })} disabled={!filtered && sort === "risk_score" && order === "desc"}>
-                Reset filters
+                {t.common.resetFilters}
               </Button>
             </div>
           </form>
@@ -153,10 +155,10 @@ export function AccountsView() {
               <CreateCaseForm accountIds={[...selected]} onCancel={() => setCreating(false)} />
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="font-medium">{selected.size} account{selected.size === 1 ? "" : "s"} selected</p>
+                <p className="font-medium">{t.accounts.selectedCount(selected.size)}</p>
                 <div className="flex gap-2">
-                  <Button onClick={() => setSelected(new Set())}>Clear selection</Button>
-                  <Button variant="primary" onClick={() => setCreating(true)}><FolderPlus size={15} aria-hidden="true" /> Start a case</Button>
+                  <Button onClick={() => setSelected(new Set())}>{t.accounts.clearSelection}</Button>
+                  <Button variant="primary" onClick={() => setCreating(true)}><FolderPlus size={15} aria-hidden="true" /> {t.accounts.startCase}</Button>
                 </div>
               </div>
             )}
@@ -166,15 +168,15 @@ export function AccountsView() {
         {error != null ? (
           <ErrorState error={error} onRetry={reload} />
         ) : !data ? (
-          <LoadingBlock rows={8} label="Loading accounts" />
+          <LoadingBlock rows={8} label={t.accounts.loading} />
         ) : data.items.length === 0 ? (
-          <EmptyState title="No accounts match these filters" action={filtered ? <Button onClick={() => url.set({ search: null, risk_level: null, flag: null })}>Clear filters</Button> : undefined}>
-            {filtered ? "Try a broader search or remove a filter." : "The active dataset has no accounts. Load one on the Data page."}
+          <EmptyState title={t.accounts.emptyFilteredTitle} action={filtered ? <Button onClick={() => url.set({ search: null, risk_level: null, flag: null })}>{t.common.clearFilters}</Button> : undefined}>
+            {filtered ? t.accounts.emptyFilteredBody : t.accounts.emptyAllBody}
           </EmptyState>
         ) : (
           <>
             <DataTable
-              caption="Accounts ranked by risk score"
+              caption={t.accounts.title}
               columns={columns}
               rows={data.items}
               rowKey={(a) => a.account_id}

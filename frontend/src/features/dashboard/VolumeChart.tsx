@@ -8,34 +8,36 @@ import { ErrorState, LoadingBlock } from "@/components/ui/States";
 import { api } from "@/lib/api/endpoints";
 import { useApi } from "@/lib/hooks/useApi";
 import { formatAmount, formatDate, formatInt } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/useLang";
 import { useState } from "react";
 
 export function VolumeChart() {
   const [bucket, setBucket] = useState<"day" | "week">("day");
   const { data, error, loading, reload } = useApi(`timeseries:${bucket}`, (signal) => api.timeseries(bucket, { signal }));
+  const { t } = useI18n();
 
   if (error != null) return <ErrorState error={error} onRetry={reload} />;
-  if (!data) return <LoadingBlock rows={6} label="Loading transaction volume" />;
+  if (!data) return <LoadingBlock rows={6} label={t.common.loading} />;
 
   const points = data.points.map((p) => ({
     ...p,
     label: formatDate(p.period).replace(/ \d{4}$/, ""),
   }));
   const legend = [
-    { label: "All transactions", color: "var(--series-1)" },
-    { label: "Involving a high-risk account", color: "var(--series-2)" },
+    { label: t.dashboard.volAll, color: "var(--series-1)" },
+    { label: t.dashboard.volHigh, color: "var(--series-2)" },
   ];
 
   return (
     <div className={loading ? "opacity-60 transition-opacity" : undefined}>
       <ChartCard
-        title="Transactions over time"
-        description="Completed transactions per period, and how many of them involve an account scored high risk."
+        title={t.dashboard.volTitle}
+        description={t.dashboard.volDesc}
         legend={legend}
-        footnote="'Involving a high-risk account' counts a transaction when the sender or the receiver is scored HIGH."
+        footnote={t.dashboard.volFoot}
         chart={
           <>
-            <div className="mb-2"><Segmented label="Time bucket" value={bucket} onChange={setBucket} options={[{ value: "day", label: "Daily" }, { value: "week", label: "Weekly" }]} /></div>
+            <div className="mb-2"><Segmented label={t.dashboard.volBucketLabel} value={bucket} onChange={setBucket} options={[{ value: "day", label: t.dashboard.volDaily }, { value: "week", label: t.dashboard.volWeekly }]} /></div>
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={points} margin={{ top: 8, right: 12, bottom: 4, left: 0 }}>
@@ -50,9 +52,9 @@ export function VolumeChart() {
                         <ChartTooltipBody
                           title={formatDate(p.period)}
                           rows={[
-                            { label: "All transactions", value: formatInt(p.transaction_count), color: "var(--series-1)" },
-                            { label: "High-risk involved", value: formatInt(p.high_risk_transaction_count), color: "var(--series-2)" },
-                            { label: "Amount", value: formatAmount(p.total_amount) },
+                            { label: t.dashboard.volAll, value: formatInt(p.transaction_count), color: "var(--series-1)" },
+                            { label: t.dashboard.volHigh, value: formatInt(p.high_risk_transaction_count), color: "var(--series-2)" },
+                            { label: t.dashboard.volAmount, value: formatAmount(p.total_amount) },
                           ]}
                         />
                       );
@@ -88,13 +90,13 @@ export function VolumeChart() {
         table={
           <div className="max-h-80 overflow-auto">
             <table className="w-full text-sm">
-              <caption className="sr-only">Transactions per period</caption>
+              <caption className="sr-only">{t.dashboard.volTitle}</caption>
               <thead className="sticky top-0 bg-surface text-left text-ink-2">
                 <tr>
-                  <th className="py-1.5 font-medium">Period start</th>
-                  <th className="py-1.5 text-right font-medium">Transactions</th>
-                  <th className="py-1.5 text-right font-medium">High-risk involved</th>
-                  <th className="py-1.5 text-right font-medium">Amount</th>
+                  <th className="py-1.5 font-medium">{t.dashboard.volPeriod}</th>
+                  <th className="py-1.5 text-right font-medium">{t.dashboard.volTx}</th>
+                  <th className="py-1.5 text-right font-medium">{t.dashboard.volHigh}</th>
+                  <th className="py-1.5 text-right font-medium">{t.dashboard.volAmount}</th>
                 </tr>
               </thead>
               <tbody>

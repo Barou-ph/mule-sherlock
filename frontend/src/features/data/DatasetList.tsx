@@ -8,10 +8,10 @@ import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import type { DatasetList as DatasetListData } from "@/lib/api/schemas";
 import { formatDateTime, formatInt } from "@/lib/format";
-
-const KIND: Record<string, string> = { demo: "Synthetic demo", amlsim: "AMLSim sample", upload: "Uploaded" };
+import { useI18n } from "@/lib/i18n/useLang";
 
 export function DatasetList({ data, error, onReload, onChanged }: { data: DatasetListData | null; error: unknown; onReload: () => void; onChanged: () => void }) {
+  const { t } = useI18n();
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -29,11 +29,11 @@ export function DatasetList({ data, error, onReload, onChanged }: { data: Datase
   }
 
   return (
-    <Card title="Datasets" description="The active dataset drives every page. Switching re-runs the analysis on that dataset.">
+    <Card title={t.dataPage.datasetsTitle} description={t.dataPage.datasetsDesc}>
       {error != null ? (
         <ErrorState error={error} onRetry={onReload} />
       ) : !data ? (
-        <LoadingBlock label="Loading datasets" />
+        <LoadingBlock label={t.dataPage.loadingDatasets} />
       ) : (
         <ul className="divide-y divide-line">
           {data.items.map((d) => (
@@ -41,15 +41,15 @@ export function DatasetList({ data, error, onReload, onChanged }: { data: Datase
               <div className="min-w-0">
                 <p className="flex flex-wrap items-center gap-2 font-medium">
                   {d.name}
-                  {d.active && <span className="rounded-full bg-low-soft px-2 py-0.5 text-xs font-semibold text-low">Active</span>}
+                  {d.active && <span className="rounded-full bg-low-soft px-2 py-0.5 text-xs font-semibold text-low">{t.dataPage.activeBadge}</span>}
                 </p>
                 <p className="text-sm text-ink-2">
-                  {KIND[d.kind] ?? d.kind} · <span className="font-mono text-xs">{d.id}</span>
-                  {d.summary && <> · {formatInt(d.summary.accounts_out)} accounts, {formatInt(d.summary.transactions_out)} transactions</>}
-                  {d.created_at && <> · added {formatDateTime(d.created_at)}</>}
+                  {t.dataPage.kinds[d.kind] ?? d.kind} · <span className="font-mono text-xs">{d.id}</span>
+                  {d.summary && <> · {formatInt(d.summary.accounts_out)} {t.datasetBadge.accounts}, {formatInt(d.summary.transactions_out)} {t.datasetBadge.transactions}</>}
+                  {d.created_at && <> · {t.dataPage.added} {formatDateTime(d.created_at)}</>}
                 </p>
               </div>
-              <Button size="sm" onClick={() => activate(d.id)} disabled={d.active || busy !== null}>{busy === d.id ? "Switching…" : d.active ? "In use" : "Use this dataset"}</Button>
+              <Button size="sm" onClick={() => activate(d.id)} disabled={d.active || busy !== null}>{busy === d.id ? t.dataPage.switching : d.active ? t.dataPage.inUse : t.dataPage.useDataset}</Button>
             </li>
           ))}
         </ul>

@@ -27,18 +27,19 @@ export function formatDate(iso: string | null | undefined): string {
   return d ? dateFmt.format(d) : "—";
 }
 
-export function formatDuration(seconds: number): string {
-  if (seconds < 1) return "0 s";
+export function formatDuration(seconds: number, lang: "vi" | "en" = "en"): string {
+  const u = lang === "vi" ? { d: "ngày", h: "giờ", m: "phút", s: "giây" } : { d: "d", h: "h", m: "min", s: "s" };
+  if (seconds < 1) return `0 ${u.s}`;
   const d = Math.floor(seconds / 86400);
   const h = Math.floor((seconds % 86400) / 3600);
   const m = Math.floor((seconds % 3600) / 60);
   const s = Math.floor(seconds % 60);
   const parts: string[] = [];
-  if (d) parts.push(`${d} d`);
-  if (h) parts.push(`${h} h`);
-  if (m && !d) parts.push(`${m} min`);
-  if (s && !d && !h) parts.push(`${s} s`);
-  return parts.join(" ") || "0 s";
+  if (d) parts.push(`${d} ${u.d}`);
+  if (h) parts.push(`${h} ${u.h}`);
+  if (m && !d) parts.push(`${m} ${u.m}`);
+  if (s && !d && !h) parts.push(`${s} ${u.s}`);
+  return parts.join(" ") || `0 ${u.s}`;
 }
 
 /** "2026-01-07" or "2026-01-07T14:00" from a date input → ISO string in UTC, or undefined. */

@@ -1,13 +1,17 @@
+"use client";
+
 import { CircleAlert, Info, Inbox, RefreshCw, TriangleAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { ApiError, errorMessage } from "@/lib/api/client";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/lib/i18n/useLang";
 
-export function LoadingBlock({ rows = 4, label = "Loading" }: { rows?: number; label?: string }) {
+export function LoadingBlock({ rows = 4, label }: { rows?: number; label?: string }) {
+  const { t } = useI18n();
   return (
     <div role="status" aria-live="polite" aria-busy="true" className="space-y-3">
-      <span className="sr-only">{label}…</span>
+      <span className="sr-only">{label ?? t.common.loading}…</span>
       {Array.from({ length: rows }, (_, i) => (
         <div key={i} className="skeleton h-5" style={{ width: `${92 - ((i * 13) % 40)}%` }} />
       ))}
@@ -16,21 +20,20 @@ export function LoadingBlock({ rows = 4, label = "Loading" }: { rows?: number; l
 }
 
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  const { t } = useI18n();
   const hint =
-    error instanceof ApiError && error.kind === "network"
-      ? "Start the backend (uvicorn app.main:app --port 8000) and retry."
-      : null;
+    error instanceof ApiError && error.kind === "network" ? t.common.networkHint : null;
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-lg border border-high bg-high-soft p-4 text-high">
+    <div role="alert" className="flex items-start gap-3 rounded-xl border border-high bg-high-soft p-4 text-high">
       <CircleAlert size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold">Could not load this data</p>
+        <p className="font-semibold">{t.common.errorTitle}</p>
         <p className="mt-0.5 break-words text-sm">{errorMessage(error)}</p>
         {hint && <p className="mt-1 text-sm">{hint}</p>}
       </div>
       {onRetry && (
         <Button size="sm" onClick={onRetry} className="shrink-0">
-          <RefreshCw size={14} aria-hidden="true" /> Retry
+          <RefreshCw size={14} aria-hidden="true" /> {t.common.retry}
         </Button>
       )}
     </div>
@@ -79,10 +82,6 @@ export function Notice({
 
 /** Standard reminder shown wherever a score is displayed. */
 export function ScoreNotice({ className }: { className?: string }) {
-  return (
-    <Notice className={className}>
-      A risk score is an investigation-prioritization signal produced by simple rules. It is not proof that an account is
-      involved in financial crime, and nothing here blocks accounts or freezes funds.
-    </Notice>
-  );
+  const { t } = useI18n();
+  return <Notice className={className}>{t.common.scoreNotice}</Notice>;
 }

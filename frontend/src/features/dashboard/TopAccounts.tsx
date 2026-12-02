@@ -10,38 +10,39 @@ import type { Account } from "@/lib/api/schemas";
 import { api } from "@/lib/api/endpoints";
 import { useApi } from "@/lib/hooks/useApi";
 import { formatInt } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/useLang";
 import { flagLabel } from "@/lib/labels";
 
-const COLUMNS: Column<Account>[] = [
-  { key: "id", header: "Account", cell: (a) => <AccountLink id={a.account_id} /> },
-  { key: "score", header: "Risk score", cell: (a) => <RiskScore score={a.risk_score} level={a.risk_level} /> },
-  { key: "level", header: "Level", cell: (a) => <RiskBadge level={a.risk_level} /> },
-  { key: "tx", header: "Transactions", align: "right", cell: (a) => formatInt(a.transaction_count) },
-  {
-    key: "flags",
-    header: "Top patterns",
-    cell: (a) => <span className="text-ink-2">{a.flags.slice(0, 2).map(flagLabel).join(", ") || "—"}</span>,
-  },
-];
-
 export function TopAccounts() {
+  const { lang, t } = useI18n();
   const { data, error, reload } = useApi("top-accounts", (signal) =>
     api.accounts({ sort: "risk_score", order: "desc", page_size: 8 }, { signal }),
   );
+  const columns: Column<Account>[] = [
+    { key: "id", header: t.dashboard.topColAccount, cell: (a) => <AccountLink id={a.account_id} /> },
+    { key: "score", header: t.dashboard.topColScore, cell: (a) => <RiskScore score={a.risk_score} level={a.risk_level} /> },
+    { key: "level", header: t.dashboard.topColLevel, cell: (a) => <RiskBadge level={a.risk_level} /> },
+    { key: "tx", header: t.dashboard.topColTx, align: "right", cell: (a) => formatInt(a.transaction_count) },
+    {
+      key: "flags",
+      header: t.dashboard.topColFlags,
+      cell: (a) => <span className="text-ink-2">{a.flags.slice(0, 2).map((f) => flagLabel(f, lang)).join(", ") || "—"}</span>,
+    },
+  ];
   return (
     <Card
-      title="Highest review priority"
-      description="The accounts with the highest rule-based scores."
-      action={<Link href="/accounts" className="text-sm text-accent hover:underline">All accounts</Link>}
+      title={t.dashboard.topTitle}
+      description={t.dashboard.topDesc}
+      action={<Link href="/accounts" className="text-sm text-accent hover:underline">{t.dashboard.topAll}</Link>}
     >
       {error != null ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data ? (
-        <LoadingBlock label="Loading accounts" />
+        <LoadingBlock label={t.common.loading} />
       ) : data.items.length === 0 ? (
-        <EmptyState title="No accounts" />
+        <EmptyState title={t.dashboard.topEmpty} />
       ) : (
-        <DataTable caption="Top accounts by risk score" columns={COLUMNS} rows={data.items} rowKey={(a) => a.account_id} />
+        <DataTable caption={t.dashboard.topTitle} columns={columns} rows={data.items} rowKey={(a) => a.account_id} />
       )}
     </Card>
   );

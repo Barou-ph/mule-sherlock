@@ -4,6 +4,7 @@ import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/components/ui/cn";
+import { useI18n } from "@/lib/i18n/useLang";
 
 export interface Column<T> {
   key: string;
@@ -114,23 +115,25 @@ export function Pagination({
   onPage: (page: number) => void;
   noun?: string;
 }) {
+  const { t } = useI18n();
   const pages = Math.max(1, Math.ceil(total / pageSize));
   const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
   const to = Math.min(total, page * pageSize);
+  const localizedNoun = t.common.nouns[noun as keyof typeof t.common.nouns] ?? noun;
   return (
     <nav aria-label="Pagination" className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
       <p className="tabular">
-        {from.toLocaleString("en-US")}–{to.toLocaleString("en-US")} of {total.toLocaleString("en-US")} {noun}
+        {t.common.rangeOf(from.toLocaleString("en-US"), to.toLocaleString("en-US"), total.toLocaleString("en-US"), localizedNoun)}
       </p>
       <div className="flex items-center gap-2">
-        <Button size="sm" onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label="Previous page">
-          <ChevronLeft size={14} aria-hidden="true" /> Previous
+        <Button size="sm" onClick={() => onPage(page - 1)} disabled={page <= 1} aria-label={t.common.previous}>
+          <ChevronLeft size={14} aria-hidden="true" /> {t.common.previous}
         </Button>
         <span className="tabular px-1">
-          Page {page} of {pages}
+          {t.common.pageOf(page, pages)}
         </span>
-        <Button size="sm" onClick={() => onPage(page + 1)} disabled={page >= pages} aria-label="Next page">
-          Next <ChevronRight size={14} aria-hidden="true" />
+        <Button size="sm" onClick={() => onPage(page + 1)} disabled={page >= pages} aria-label={t.common.next}>
+          {t.common.next} <ChevronRight size={14} aria-hidden="true" />
         </Button>
       </div>
     </nav>
