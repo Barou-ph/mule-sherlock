@@ -1,3 +1,19 @@
+<<<<<<< HEAD
+=======
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Node
+node_modules/
+.next/
+out/
+
+# Secrets
+>>>>>>> origin/frontend-dev
 .env
 .env.*
 !.env.example
@@ -11,4 +27,21 @@ node_modules/
 dist/
 build/
 .DS_Store
+<<<<<<< HEAD
 *.log
+=======
+Thumbs.db
+
+# Generated processed datasets
+data/processed/*
+data/synthetic/*
+!data/synthetic/.gitkeep
+!data/synthetic/demo/
+
+# Third-party clone
+/third_party/AMLSim/
+
+# Local case database and uploaded datasets
+data/*.db
+data/uploads/
+>>>>>>> origin/frontend-dev

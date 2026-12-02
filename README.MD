@@ -1,102 +1,117 @@
-# MULE SHERLOCK — Backend handoff build
+# MULE SHERLOCK
 
-**Tagline:** Every transaction leaves a clue.  
-**Positioning:** AI-assisted investigation workspace for fintech fraud / AML operations teams.
+**Every transaction leaves a clue.**
 
-This delivery reconstructs the application source into a clean folder structure from the uploaded archive. The uploaded ZIP had flattened paths, so the original frontend remained a Next.js starter and is intentionally not represented as a finished UI. This package focuses on a runnable backend, its data, AI integration, API contract, tests, and a concrete handoff brief for the frontend developer.
+Mule Sherlock is an AI-assisted investigation workspace for financial-crime operations analysts. It combines transaction ingestion, explainable review-priority scoring, network exploration, candidate transaction paths, investigation cases and an evidence-grounded AI copilot.
 
-## What is implemented
+> **Research and demonstration system.** The bundled AMLSim and synthetic datasets are synthetic. A risk score prioritizes human review; it is not proof of financial crime or a probability of guilt. Candidate paths show time-ordered account connections, not proof that the same funds moved. The system does not block accounts or make legal decisions.
 
-- FastAPI service with health, dashboard, account, transaction, network, report, AI investigation, and AI status endpoints.
-- AMLSim 10K export is the default runtime dataset: 12,043 accounts, 197,905 directed transfers, 742 accounts with source alerts, and 671 alert-linked transactions. The bundled 250-account / 1,250-transaction dataset remains a fallback demo only.
-- CSV normalization for the full AMLSim export (`acct_id`, `orig_acct`, `bene_acct`) and the older sample schema.
-- Rule-based review-priority score with explicit reasons.
-- NetworkX one-hop account relationship graph, transaction IDs retained on edges.
-- OpenAI API integration in the backend (`POST /api/v1/investigations/{account_id}/ask` and `/report/ai`).
-- AI prompt constrained to supplied evidence; transaction references are filtered against IDs actually supplied to the model.
-- Unit/API smoke tests and deployment configuration.
+## What is included
 
-## Important limitations / truthfulness
+- FastAPI backend with dashboard, accounts, transactions, network, candidate paths, dataset management, investigation cases and report endpoints.
+- AMLSim 10K is the default dataset: 12,043 accounts and 197,905 directed transactions.
+- A separate synthetic demo dataset and CSV upload/validation workflow.
+- Rule-based explainable scoring; source alert/SAR metadata is excluded from scoring.
+- SQLite-backed local investigation cases, notes and evidence references.
+- Backend-only OpenAI integration for Sherlock AI copilot and AI-enhanced reports.
+- Next.js frontend with dashboard, accounts, account investigation, network explorer, dataset manager and investigation workspace.
 
-1. **OpenAI live inference is not verifiable without your own `OPENAI_API_KEY` and a successful provider request.** The code is integrated; the team must configure the key and perform the live smoke test before claiming AI is working online.
-2. The bundled demo data is synthetic, not bank data and not a validated AML benchmark.
-3. In the included AMLSim sample transaction schema, `ACCOUNT_ID` and `COUNTER_PARTY_ACCOUNT_NUM` do not establish sender/beneficiary direction. Such relationships are returned as undirected. Do not infer inflow/outflow from that schema.
-4. Risk score is a heuristic review-priority score, not probability of guilt, not a trained model probability, and not an automatic account-freeze decision.
-5. A mule-like pattern does not establish intent, account rental, coercion, or account takeover. A human investigator must verify context.
+## Requirements
 
-## Repository layout
-
-```text
-mule-sherlock/
-├── backend/
-│   ├── app/
-│   │   ├── api/routes.py
-│   │   ├── core/config.py
-│   │   ├── services/
-│   │   │   ├── ai_service.py
-│   │   │   ├── data_loader.py
-│   │   │   ├── graph_engine.py
-│   │   │   ├── investigation_engine.py
-│   │   │   └── risk_engine.py
-│   │   └── main.py
-│   ├── data/synthetic/
-│   ├── tests/test_api.py
-│   ├── requirements.txt
-│   └── .env.example
-├── data/amlsim_10k/            # default AMLSim dataset (5 CSV files)\n├── data/synthetic/             # fallback demo CSVs
-├── docs/
-├── frontend/                   # API client starter + FE handoff docs
-├── scripts/generate_demo_data.py
-└── render.yaml
-```
+- Python 3.11 recommended.
+- Node.js 22 or compatible current LTS and npm.
+- OpenAI API key only if you want live AI inference. ChatGPT subscriptions do not include OpenAI API credits; API usage is billed separately.
 
 ## Run locally (Windows PowerShell)
+
+### 1. Backend
 
 ```powershell
 cd D:\Downloads\mule-sherlock\backend
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+
+# From backend/, point to the repository's data folder
 $env:MULE_DATA_DIR = "..\data"
-$env:CORS_ORIGINS = "http://localhost:3000"
-$env:OPENAI_API_KEY = "YOUR_KEY"  # needed only for live AI endpoints
-$env:OPENAI_MODEL = "gpt-4o-mini"
-uvicorn app.main:app --reload --port 8000
+$env:CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
+# Optional: set your key in backend/.env; never expose it in frontend variables
+# Copy .env.example to .env and add OPENAI_API_KEY there
+
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
-Open `http://127.0.0.1:8000/docs` for Swagger and `http://127.0.0.1:8000/api/v1/health` for health.
+API docs: `http://127.0.0.1:8001/docs`  
+Health: `http://127.0.0.1:8001/api/v1/health`
 
-Without `OPENAI_API_KEY`, all non-AI endpoints work. AI endpoints return HTTP 503 with an explicit configuration message; they do not return a fake answer.
-
-## Run tests
+### 2. Frontend (new terminal)
 
 ```powershell
-cd backend
+cd D:\Downloads\mule-sherlock\frontend
+npm ci
+Copy-Item .env.example .env.local
+npm run dev
+```
+
+Open `http://localhost:3000`. The frontend defaults to backend port `8001`; change `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local` if needed. If Next.js uses port 3001 because 3000 is occupied, the backend CORS default also allows localhost:3001.
+
+### 3. Run tests
+
+Backend:
+
+```powershell
+cd D:\Downloads\mule-sherlock\backend
 .\.venv\Scripts\Activate.ps1
+$env:MULE_DATA_DIR = "..\data"
 pytest -q
+```
+
+Frontend:
+
+```powershell
+cd D:\Downloads\mule-sherlock\frontend
+npm run lint
+npm run typecheck
+npm test
+npm run build
 ```
 
 ## Environment variables
 
-| Variable | Required | Description |
-|---|---:|---|
-| `OPENAI_API_KEY` | For AI | Secret key; backend only; never expose to browser or commit |
-| `OPENAI_MODEL` | No | Defaults to `gpt-4o-mini` |
-| `CORS_ORIGINS` | For hosted FE | Comma-separated exact frontend origins |
-| `MULE_DATA_DIR` | No | Dataset directory; local default resolves to repository `data/` |
+| Variable | Location | Purpose |
+|---|---|---|
+| `MULE_DATA_DIR` | Backend | Dataset root; local default is repository `data/` |
+| `OPENAI_API_KEY` | Backend only | Enables live AI inference |
+| `OPENAI_MODEL` | Backend | Defaults to `gpt-4o-mini` |
+| `CORS_ORIGINS` | Backend | Comma-separated frontend origins |
+| `MAX_UPLOAD_BYTES` | Backend | Maximum CSV upload size per file; default 25 MiB |
+| `MULE_DB_PATH` | Backend | Optional SQLite case database path |
+| `NEXT_PUBLIC_API_BASE_URL` | Frontend | Backend origin without `/api/v1`; local default `http://127.0.0.1:8001` |
 
-## Deployment
+## Repository map
 
-The `render.yaml` uses `backend` as Render root directory and a backend-local `data/` copy so the service has the synthetic dataset in its build context. Set `CORS_ORIGINS` to the deployed frontend origin and set `OPENAI_API_KEY` in Render Environment. Keep the key secret. Verify `/api/v1/health`, `/api/v1/meta/ai-status`, and one live `/ask` request after deployment.
+```text
+backend/app/api/           FastAPI route modules
+backend/app/data/          Canonical schemas, validation and quality pipeline
+backend/app/services/      AMLSim loader, scoring, graph, AI and serializers
+backend/app/graph/         Candidate transaction path search
+backend/app/storage/       Local SQLite investigation cases
+backend/tests/             Backend tests
+frontend/src/app/          Next.js routes
+frontend/src/features/     Dashboard, accounts, data, network and investigations UI
+data/amlsim_10k/           Default AMLSim 10K dataset
+ data/synthetic/demo/      Bundled synthetic demo data
+docs/                      API contract, dataset notes and QA checklist
+```
 
-## Frontend handoff
+## Important limitations
 
-Read `docs/FRONTEND_HANDOFF.md` and `docs/API_CONTRACT.md`. A typed fetch client is provided in `frontend/src/lib/api.ts`.
+- No authentication, roles or multi-user access control; uploaded datasets and cases are stored locally by the backend.
+- Hosted deployments need persistent storage if uploaded datasets and SQLite cases must survive redeploys. The included Render blueprint is a starter, not a configured persistent-disk deployment.
+- The scoring engine is a transparent rules-based MVP, not a trained machine-learning model.
+- AI analysis is advisory, grounded only in evidence supplied to the backend, and must be reviewed by a human analyst.
+- Do not upload real customer data unless the deployment is appropriately authorized and secured.
 
-## Assets, third-party libraries, and AI disclosure
+For applying this integration to the in-progress Git merge, follow [MERGE_RESOLUTION_GUIDE.md](MERGE_RESOLUTION_GUIDE.md).
 
-- Dataset: AMLSim synthetic transaction data in `data/amlsim_10k/`; the small project-generated demo data remains a fallback. The AMLSim account export includes synthetic identity-like columns; the backend normalizer intentionally does not expose names, addresses, birth dates, or SSNs.
-- AMLSim: the uploaded archive contained IBM AMLSim source/sample assets, but its paths were flattened by the ZIP process. This reconstructed delivery does not claim the AMLSim source tree is part of the runnable application. The current full AMLSim export is loaded automatically from `data/amlsim_10k/`. The older sample schema remains supported from `data/raw/sample/`.
-- Backend libraries: FastAPI, Uvicorn, pandas, NetworkX, Pydantic, OpenAI Python SDK, python-dotenv; tests use pytest and HTTPX. Respect each dependency's license.
-- AI service: OpenAI API called server-side; configured model defaults to `gpt-4o-mini`. The code uses a constrained prompt and validates returned evidence IDs against the supplied transaction IDs.
-- Development assistance: disclose the AI coding assistants actually used by your team in the final competition README. Do not claim a tool was used if it was not.
+See [docs/API_CONTRACT.md](docs/API_CONTRACT.md), [docs/dataset.md](docs/dataset.md), [docs/QA_CHECKLIST.md](docs/QA_CHECKLIST.md), and [frontend/README.md](frontend/README.md).

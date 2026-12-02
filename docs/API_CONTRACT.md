@@ -1,85 +1,70 @@
-# API contract
+# Mule Sherlock API contract
 
-Base URL: backend deployment origin  
-Prefix: `/api/v1`  
-JSON responses unless noted.
+Base path: `/api/v1`; interactive OpenAPI documentation at `/docs`. Errors use FastAPI's `{"detail": ...}` body. CSV uploads are limited by `MAX_UPLOAD_BYTES` (default 25 MiB per file).
 
-## `GET /health`
-Returns service status, account count, transaction count, data source, and `transaction_direction_known`.
+## Principles
 
-## `GET /dashboard/summary`
-Returns:
-- `total_accounts`, `total_transactions`
-- `high_risk_accounts`, `medium_risk_accounts`, `low_risk_accounts`
-- `total_transaction_amount`
-- `data_source`, `transaction_direction_known`
-- `accounts_with_source_alerts`, `accounts_with_sar_flagged_alerts`
-- `source_sar_accounts`, `alert_transactions`
-- `notice` with risk-score disclaimer and label policy
+- Risk score is a heuristic review-priority signal, not a probability of guilt.
+- Candidate paths are time-ordered transaction chains; they do not prove that the same funds moved.
+- Ground-truth labels (`is_mule`, `scenario_id`, `scenario_type`, `role`, `is_suspicious`) are not returned by analysis endpoints.
+- `directed=false` means sender/beneficiary direction is not established; clients must not draw directional arrows or enable candidate path search.
+- No endpoint blocks accounts or freezes funds. Investigation cases are local records for human review.
 
-## `GET /accounts`
-Query parameters:
-- `risk_level`: optional HIGH, MEDIUM, LOW
-- `search`: optional account ID substring
-- `page`: default 1
-- `page_size`: default 25, max 100
+## Health and dashboard
 
-Response: `{ items: Account[], total, page, page_size }`.
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Service status, active dataset source and row counts |
+| `GET /dashboard/summary` | Totals, risk counts, ten-bin score histogram, rule counts, alert/SAR provenance counts and notice |
+| `GET /dashboard/timeseries?bucket=day\|week` | Transaction count, amount and high-risk-linked count by period |
 
-Account objects include account ID, customer display ID, country, account type/status, currency, heuristic score/level, transaction count, counterparties, optional directed inflow/outflow, rule flags, and source alert/SAR metadata. Names, street addresses, dates of birth, and SSN-shaped source fields are not exposed.
+## Accounts and reports
 
-## `GET /accounts/{account_id}`
-Returns the account object described above.
+| Endpoint | Purpose |
+|---|---|
+| `GET /accounts` | Filters: `risk_level`, `search`, `flag`; sort: `risk_score`, `transaction_count`, `counterparties`, `total_inflow`, `total_outflow`, `account_id`; `order`, `page`, `page_size` (max 100) |
+| `GET /accounts/{id}` | Account profile and heuristic risk indicators |
+| `GET /accounts/{id}/transactions?limit=100` | Latest account transactions; `total` is the full matching count |
+| `GET /accounts/{id}/network` | Focused relationship graph; supports `max_nodes`, `start`, `end`, `min_amount`, `max_amount` |
+| `POST /investigations/{account_id}/report` | Deterministic account report |
+| `POST /investigations/{account_id}/ask` | OpenAI-backed evidence-grounded copilot; requires backend `OPENAI_API_KEY` |
+| `POST /investigations/{account_id}/report/ai` | Deterministic report plus AI analysis |
+| `GET /meta/ai-status` | Whether backend AI credentials are configured and which model is selected |
 
-## `GET /accounts/{account_id}/transactions?limit=100`
-Returns `{ account_id, items, total }`. Transaction fields include:
-- `transaction_id`, `source_account`, `target_account`
-- `amount`, `transaction_type`, `timestamp`
-- `source_is_sar`, `source_alert_id`
-- `is_alert_transaction`, `alert_types`
+## Network, transactions and paths
 
-Source alert/SAR fields are provenance metadata, not proof of mule activity and not inputs to the heuristic risk score.
+| Endpoint | Purpose |
+|---|---|
+| `GET /network/overview` | Network from high-priority seed accounts and counterparties; supports `max_nodes`, `seed_count`, date and amount filters |
+| `GET /transactions` | Filters: `account_id`, `counterparty_id` (requires account_id; either direction), `source_account_id`, `destination_account_id`, `start`, `end`, `min_amount`, `max_amount`; sort by `timestamp` or `amount`; paginated response includes whole-filter `total` and `total_amount` |
+| `GET /paths?source=&target=` | Candidate paths with `window_hours`, `max_hops`, `min_amount`, `max_paths`; unavailable for undirected data |
 
-## `GET /accounts/{account_id}/network?max_nodes=40`
-Returns `{ account_id, directed, nodes, edges, note }`.
-- Node: `id`, `label`, `risk_score`, `risk_level`, `is_focus`.
-- Edge: `source`, `target`, `amount`, `transaction_count`, `transaction_ids`.
-- For the full AMLSim export, `directed=true` because `orig_acct` and `bene_acct` explicitly encode originator and beneficiary.
-- For the older sample schema, `directed=false`; do not display arrows or infer money flow.
+Network edges aggregate parallel transactions and include `id`, endpoints, amount, transaction count, and first/last timestamps. Use `/transactions` to inspect underlying transactions. Timestamps are UTC ISO-8601. Invalid dates return 422.
 
-## `POST /investigations/{account_id}/report`
-No request body. Returns deterministic rule-based report including findings, evidence transaction IDs, limitations, and recommended actions.
+## Dataset management
 
-## `POST /investigations/{account_id}/ask`
-Request:
-```json
-{ "question": "Why is this account prioritized for investigation?" }
-```
-Question length: 5–2,000 chars.
+| Endpoint | Purpose |
+|---|---|
+| `GET /datasets` | Lists built-in AMLSim, bundled synthetic demo and uploaded datasets; identifies active dataset |
+| `GET /dataset/quality` | Quality report for the active dataset; `class_distribution` is always null |
+| `POST /datasets/validate` | Multipart CSV validation without storing the files |
+| `POST /datasets` | Validates and stores uploaded accounts/transactions CSVs; identical content yields the same ID |
+| `POST /datasets/{id}/activate` | Activates a known dataset for subsequent analysis |
 
-Response includes:
-- `account_id`, `question`, `risk_score`, `risk_level`
-- `answer`
-- `key_findings[]`: `title`, `explanation`, `evidence_transaction_ids`, `confidence_label`
-- `recommended_actions[]`, `limitations[]`
-- `evidence_transaction_ids[]`, `model`, `ai_generated`
+Uploaded files are validated and normalized before analysis. Rejected rows are reported; ground-truth labels are never included in scoring or API outputs.
 
-This endpoint calls OpenAI from the backend. It returns HTTP 503 if no API key is configured or provider call fails. The frontend must display this as an error/unavailable state, never fake a model response.
+## Investigations (local single-user SQLite)
 
-## `POST /investigations/{account_id}/report/ai`
-Returns `rule_based_report` plus `ai_analysis`. This also requires a configured OpenAI key.
+| Endpoint | Purpose |
+|---|---|
+| `POST /investigations` | Create a case with title, description and account IDs |
+| `GET /investigations` | List cases with status and pagination filters |
+| `GET/PATCH/DELETE /investigations/{id}` | Read, update title/description/status, or delete a case |
+| `POST/DELETE /investigations/{id}/accounts` | Add or remove accounts |
+| `POST /investigations/{id}/notes` | Add analyst note |
+| `POST /investigations/{id}/evidence` | Add transaction or path evidence by transaction IDs |
+| `DELETE /investigations/{id}/evidence/{evidence_id}` | Remove evidence |
+| `GET /investigations/{id}/evidence` | Resolve stored references to active-dataset transactions |
+| `GET /investigations/{id}/brief` | Evidence-grounded case brief with limitations and human-review requirement |
 
-## `GET /meta/ai-status`
-Returns whether the key is configured, provider name, and configured model. It does not expose the secret key.
-
-## Common errors
-- 404: account not found.
-- 422: invalid query/body validation.
-- 503: dataset unavailable or AI not configured/provider unavailable.
-
-## Example cURL
-```bash
-curl -X POST "http://localhost:8000/api/v1/investigations/574/ask" \
-  -H "Content-Type: application/json" \
-  -d '{"question":"Why is this account prioritized for investigation?"}'
-```
+Cases and uploaded datasets are local MVP storage. There is no authentication or multi-user access control.

@@ -1,7 +1,11 @@
 from pathlib import Path
+from dataclasses import dataclass
+import json
+import re
 import pandas as pd
 
-from app.core.config import AMLSIM_DIR, RAW_DIR, SYNTHETIC_DIR
+from app.core import config
+from app.core.config import AMLSIM_DIR, RAW_DIR, SYNTHETIC_DIR, UPLOAD_DIR, DATASET_STATE_PATH
 
 
 def _read_csv(path: Path) -> pd.DataFrame:
@@ -29,7 +33,7 @@ def normalize_accounts(df: pd.DataFrame) -> pd.DataFrame:
 
     out = pd.DataFrame(index=df.index)
     out["account_id"] = df[id_col].astype("string").fillna("").str.strip()
-    out["customer_id"] = _column(df, ["PRIMARY_CUSTOMER_ID", "customer_id", "dsply_nm"], "").fillna("").astype(str)
+    out["customer_id"] = _column(df, ["PRIMARY_CUSTOMER_ID", "customer_id"], "").fillna("").astype(str)
     out["country"] = _column(df, ["country", "COUNTRY"], "").fillna("").astype(str)
     out["business"] = _column(df, ["business", "business_type", "type"], "").fillna("").astype(str)
     out["initial_balance"] = pd.to_numeric(
@@ -106,6 +110,12 @@ def normalize_transactions(df: pd.DataFrame):
         out.source_account.ne("") & out.target_account.ne("")
         & out.source_account.ne("<NA>") & out.target_account.ne("<NA>")
     ].reset_index(drop=True)
+    out["timestamp"] = pd.to_datetime(out["timestamp"], utc=True, errors="coerce")
+    out["source_account_id"] = out["source_account"].astype(str)
+    out["destination_account_id"] = out["target_account"].astype(str)
+    out["currency"] = "USD"
+    out["transaction_channel"] = None
+    out["transaction_status"] = "COMPLETED"
     return out, directed
 
 
@@ -167,7 +177,7 @@ def _attach_amlsim_metadata(accounts: pd.DataFrame, tx: pd.DataFrame):
     return accounts, tx
 
 
-def load_dataset():
+def _load_default_dataset():
     # Prefer the full AMLSim export generated for this project.
     amlsim_accounts = AMLSIM_DIR / "accounts.csv"
     amlsim_transactions = AMLSIM_DIR / "transactions.csv"
@@ -206,3 +216,173 @@ def load_dataset():
         raise ValueError("Dataset contains no accounts.")
 
     return accounts, tx, source, directed
+
+
+# Dataset registry shared by dataset-management and analysis APIs.
+DATASET_ID_RE = re.compile(r"^(?:amlsim_10k|amlsim_sample|synthetic_demo|ds_[a-f0-9]{12})$")
+
+@dataclass(frozen=True)
+class DatasetSpec:
+    id: str
+    name: str
+    kind: str
+    accounts_path: Path
+    transactions_path: Path
+
+def _builtin_specs():
+    global UPLOAD_DIR
+    UPLOAD_DIR = config.UPLOAD_DIR
+    specs = []
+    if (AMLSIM_DIR / "accounts.csv").exists() and (AMLSIM_DIR / "transactions.csv").exists():
+        specs.append(DatasetSpec("amlsim_10k", "IBM AMLSim 10K", "builtin", AMLSIM_DIR / "accounts.csv", AMLSIM_DIR / "transactions.csv"))
+    if (RAW_DIR / "accounts.csv").exists() and (RAW_DIR / "tx.csv").exists():
+        specs.append(DatasetSpec("amlsim_sample", "IBM AMLSim Sample", "builtin", RAW_DIR / "accounts.csv", RAW_DIR / "tx.csv"))
+    demo_dir = SYNTHETIC_DIR / "demo"
+    if (demo_dir / "accounts.csv").exists() and (demo_dir / "transactions.csv").exists():
+        specs.append(DatasetSpec("synthetic_demo", "Mule Sherlock Synthetic Demo", "synthetic", demo_dir / "accounts.csv", demo_dir / "transactions.csv"))
+    elif (SYNTHETIC_DIR / "demo_accounts.csv").exists() and (SYNTHETIC_DIR / "demo_transactions.csv").exists():
+        specs.append(DatasetSpec("synthetic_demo", "Mule Sherlock Synthetic Demo", "synthetic", SYNTHETIC_DIR / "demo_accounts.csv", SYNTHETIC_DIR / "demo_transactions.csv"))
+    upload_dir = config.UPLOAD_DIR
+    if upload_dir.exists():
+        for folder in sorted(upload_dir.glob("ds_*")):
+            meta = folder / "metadata.json"
+            if (folder / "accounts.csv").exists() and (folder / "transactions.csv").exists():
+                name = folder.name
+                if meta.exists():
+                    try: name = json.loads(meta.read_text(encoding="utf-8")).get("name") or name
+                    except Exception: pass
+                specs.append(DatasetSpec(folder.name, name, "upload", folder / "accounts.csv", folder / "transactions.csv"))
+    return specs
+
+def available_datasets():
+    return _builtin_specs()
+
+def get_spec(dataset_id):
+    return next((s for s in available_datasets() if s.id == dataset_id), None)
+
+def active_dataset_id():
+    try:
+        value = DATASET_STATE_PATH.read_text(encoding="utf-8").strip()
+        if value and get_spec(value): return value
+    except OSError: pass
+    specs = available_datasets()
+    return "amlsim_10k" if any(s.id == "amlsim_10k" for s in specs) else (specs[0].id if specs else None)
+
+def set_active_dataset(dataset_id):
+    if get_spec(dataset_id) is None: raise ValueError("Dataset not found")
+    DATASET_STATE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    DATASET_STATE_PATH.write_text(dataset_id, encoding="utf-8")
+
+def load_quality_report():
+    dataset_id = active_dataset_id()
+    spec = get_spec(dataset_id) if dataset_id else None
+    if spec is None: raise FileNotFoundError("No active dataset")
+    report_path = spec.accounts_path.parent / "quality_report.json"
+    assumptions = []
+    direction_known = spec.id != "amlsim_sample"
+    if report_path.exists():
+        payload = json.loads(report_path.read_text(encoding="utf-8"))
+        stored_dataset = payload.get("dataset") or {}
+        assumptions = stored_dataset.get("adapter_assumptions", [])
+        direction_known = stored_dataset.get("direction_known", direction_known)
+    else:
+        from app.data.pipeline import preprocess
+        from app.data.quality import build_quality_report
+        if spec.id == "amlsim_10k" or spec.id == "amlsim_sample":
+            from app.data.adapters import amlsim_to_canonical
+            raw_acc, raw_tx = _read_csv(spec.accounts_path), _read_csv(spec.transactions_path)
+            canonical_acc, canonical_tx, directed, assumptions = amlsim_to_canonical(raw_acc, raw_tx)
+            direction_known = directed
+        else:
+            raw_acc, raw_tx = _read_csv(spec.accounts_path), _read_csv(spec.transactions_path)
+            canonical_acc, canonical_tx, directed, assumptions = raw_acc, raw_tx, True, []
+            direction_known = directed
+        result = preprocess(canonical_acc, canonical_tx)
+        payload = build_quality_report(canonical_acc, canonical_tx, result)
+        payload["class_distribution"] = None
+        payload["dataset"] = {"id": spec.id, "name": spec.name, "kind": spec.kind,
+            "direction_known": direction_known, "adapter_assumptions": assumptions}
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    payload["dataset"] = {"id": spec.id, "name": spec.name, "kind": spec.kind,
+        "direction_known": direction_known, "adapter_assumptions": assumptions}
+    payload["class_distribution"] = None
+    return payload
+
+def _load_uploaded_dataset(spec):
+    acc_path = spec.accounts_path.parent / "accounts_normalized.csv"
+    tx_path = spec.transactions_path.parent / "transactions_normalized.csv"
+    if not acc_path.exists() or not tx_path.exists():
+        raise ValueError("Uploaded dataset has not been normalized. Re-upload it using the dataset manager.")
+    acc = pd.read_csv(acc_path, dtype=str, keep_default_na=False)
+    tx = pd.read_csv(tx_path, dtype=str, keep_default_na=False)
+    accounts = pd.DataFrame({
+        "account_id": acc["account_id"].astype(str),
+        "customer_id": "", "country": acc.get("country_code", ""),
+        "business": acc.get("account_category", ""), "initial_balance": 0.0,
+        "account_type": acc.get("account_type", "UNKNOWN"),
+        "account_status": acc.get("account_status", "UNKNOWN"), "currency": "",
+        "open_date": acc.get("account_opened_at", ""), "close_date": "",
+        "prior_sar_flag": False, "source_suspicious": False, "source_fraud": False,
+    })
+    transactions = pd.DataFrame({
+        "transaction_id": tx["transaction_id"].astype(str),
+        "source_account": tx["source_account_id"].astype(str),
+        "target_account": tx["destination_account_id"].astype(str),
+        "source_account_id": tx["source_account_id"].astype(str),
+        "destination_account_id": tx["destination_account_id"].astype(str),
+        "amount": pd.to_numeric(tx["amount"], errors="coerce").fillna(0.0),
+        "transaction_type": tx["transaction_type"].astype(str),
+        "timestamp": pd.to_datetime(tx["timestamp"], utc=True, errors="coerce"),
+        "currency": tx["currency"].astype(str),
+        "transaction_channel": tx.get("transaction_channel", ""),
+        "transaction_status": tx["transaction_status"].astype(str),
+    })
+    return accounts, transactions, f"uploaded_{spec.id}", True
+
+_DATA_CACHE = {"key": None, "value": None}
+
+def _load_synthetic_dataset(spec):
+    from app.data.pipeline import preprocess
+    raw_acc, raw_tx = _read_csv(spec.accounts_path), _read_csv(spec.transactions_path)
+    result = preprocess(raw_acc, raw_tx)
+    acc, tx = result.accounts, result.transactions
+    accounts = pd.DataFrame({"account_id": acc["account_id"].astype(str), "customer_id": "",
+        "country": acc.get("country_code", ""), "business": acc.get("account_category", ""),
+        "initial_balance": 0.0, "account_type": acc.get("account_type", "UNKNOWN"),
+        "account_status": acc.get("account_status", "UNKNOWN"), "currency": "USD",
+        "open_date": acc.get("account_opened_at", ""), "close_date": "",
+        "prior_sar_flag": False, "source_suspicious": False, "source_fraud": False})
+    transactions = pd.DataFrame({"transaction_id": tx["transaction_id"].astype(str),
+        "source_account": tx["source_account_id"].astype(str), "target_account": tx["destination_account_id"].astype(str),
+        "source_account_id": tx["source_account_id"].astype(str), "destination_account_id": tx["destination_account_id"].astype(str),
+        "amount": pd.to_numeric(tx["amount"], errors="coerce").fillna(0.0),
+        "transaction_type": tx["transaction_type"].astype(str),
+        "timestamp": pd.to_datetime(tx["timestamp"], utc=True, errors="coerce"),
+        "currency": tx["currency"].astype(str), "transaction_channel": tx.get("transaction_channel"),
+        "transaction_status": tx["transaction_status"].astype(str)})
+    return accounts, transactions, "mule_sherlock_synthetic_demo", True
+
+def load_dataset():
+    dataset_id = active_dataset_id()
+    spec = get_spec(dataset_id) if dataset_id else None
+    paths = ([spec.accounts_path, spec.transactions_path] if spec else
+             [AMLSIM_DIR / "accounts.csv", AMLSIM_DIR / "transactions.csv"])
+    stamps = tuple((p.stat().st_mtime_ns, p.stat().st_size) if p.exists() else None for p in paths)
+    key = (dataset_id, stamps)
+    if _DATA_CACHE["key"] == key and _DATA_CACHE["value"] is not None:
+        return _DATA_CACHE["value"]
+    if spec is not None and spec.kind == "upload":
+        value = _load_uploaded_dataset(spec)
+    elif spec is not None and spec.kind == "synthetic":
+        value = _load_synthetic_dataset(spec)
+    elif spec is not None and spec.id == "amlsim_sample":
+        accounts = normalize_accounts(_read_csv(spec.accounts_path))
+        tx, directed = normalize_transactions(_read_csv(spec.transactions_path))
+        known = set(accounts.account_id.astype(str))
+        tx = tx[tx.source_account.astype(str).isin(known) & tx.target_account.astype(str).isin(known)].reset_index(drop=True)
+        value = (accounts, tx, "ibm_amlsim_sample", directed)
+    else:
+        value = _load_default_dataset()
+    _DATA_CACHE["key"], _DATA_CACHE["value"] = key, value
+    return value

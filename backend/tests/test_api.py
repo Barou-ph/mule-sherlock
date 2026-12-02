@@ -71,3 +71,47 @@ def test_ai_endpoint_requires_key_or_returns_grounded_result():
         allowed = set(response.json()["evidence_transaction_ids"])
         for finding in response.json()["key_findings"]:
             assert set(finding["evidence_transaction_ids"]).issubset(allowed)
+
+
+def test_ai_evidence_excludes_source_alert_and_sar_metadata(monkeypatch):
+    from app.api import routes
+
+    def fake_investigate(question, evidence):
+        assert "source_sar_flag" not in evidence["account"]
+        assert "source_alert_count" not in evidence["account"]
+        assert evidence["transactions"]
+        assert all("source_is_sar" not in row and "source_alert_id" not in row for row in evidence["transactions"])
+        assert set(evidence["transaction_ids"]) == {row["transaction_id"] for row in evidence["transactions"]}
+        return {
+            "answer": "Evidence supplied for analyst review.",
+            "key_findings": [],
+            "recommended_actions": [],
+            "limitations": ["Synthetic data requires human review."],
+            "model": "test-model",
+            "ai_generated": True,
+        }
+
+    monkeypatch.setattr(routes, "investigate", fake_investigate)
+    account_id = client.get("/api/v1/accounts?page_size=1").json()["items"][0]["account_id"]
+    response = client.post(
+        f"/api/v1/investigations/{account_id}/ask",
+        json={"question": "Summarize the supplied transaction evidence."},
+    )
+    assert response.status_code == 200
+    assert response.json()["ai_generated"] is True
+
+
+def test_ai_report_returns_rule_report_and_ai_analysis(monkeypatch):
+    from app.api import routes
+
+    monkeypatch.setattr(routes, "investigate", lambda question, evidence: {
+        "answer": "Review the cited records.", "key_findings": [], "recommended_actions": [],
+        "limitations": ["Human review is required."], "model": "test-model", "ai_generated": True,
+    })
+    account_id = client.get("/api/v1/accounts?page_size=1").json()["items"][0]["account_id"]
+    response = client.post(f"/api/v1/investigations/{account_id}/report/ai")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["rule_based_report"]["account_id"] == account_id
+    assert body["ai_analysis"]["risk_score"] == body["rule_based_report"]["risk_score"]
+    assert body["ai_analysis"]["ai_generated"] is True
