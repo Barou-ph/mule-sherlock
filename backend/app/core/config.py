@@ -5,8 +5,7 @@ from dotenv import load_dotenv
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 load_dotenv(BACKEND_DIR / ".env")
 ROOT_DIR = Path(__file__).resolve().parents[3]
-DATA_DIR = Path(os.getenv("MULE_DATA_DIR") or str(ROOT_DIR / "data")).expanduser().resolve()
-AMLSIM_DIR = DATA_DIR / "amlsim_10k"
+DATA_DIR = Path(os.getenv("MULE_DATA_DIR") or str(BACKEND_DIR / "data")).expanduser().resolve()AMLSIM_DIR = DATA_DIR / "amlsim_10k"
 RAW_DIR = DATA_DIR / "raw" / "sample"
 SYNTHETIC_DIR = DATA_DIR / "synthetic"
 UPLOAD_DIR = Path(os.getenv("MULE_UPLOAD_DIR") or str(DATA_DIR / "uploads")).expanduser().resolve()
