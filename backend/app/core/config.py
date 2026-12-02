@@ -1,4 +1,4 @@
-from pathlib import Path
+﻿from pathlib import Path
 import os
 from dotenv import load_dotenv
 
@@ -9,7 +9,7 @@ DATA_DIR = Path(os.getenv("MULE_DATA_DIR") or str(ROOT_DIR / "data")).expanduser
 AMLSIM_DIR = DATA_DIR / "amlsim_10k"
 RAW_DIR = DATA_DIR / "raw" / "sample"
 SYNTHETIC_DIR = DATA_DIR / "synthetic"
-UPLOAD_DIR = DATA_DIR / "uploads"
+UPLOAD_DIR = Path(os.getenv("MULE_UPLOAD_DIR") or str(DATA_DIR / "uploads")).expanduser().resolve()
 DB_PATH = Path(os.getenv("MULE_DB_PATH") or str(DATA_DIR / "mule_sherlock.db")).expanduser().resolve()
 DATASET_STATE_PATH = DATA_DIR / ".active_dataset"
 MAX_UPLOAD_BYTES = int(os.getenv("MAX_UPLOAD_BYTES", str(25 * 1024 * 1024)))
@@ -21,3 +21,4 @@ APP_VERSION = "1.2.0"
 
 def db_path() -> Path:
     return Path(os.getenv("MULE_DB_PATH") or str(DB_PATH)).expanduser().resolve()
+
