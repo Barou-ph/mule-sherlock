@@ -13,7 +13,7 @@ import { ActivityChart } from "@/features/accounts/ActivityChart";
 import { AICopilot } from "@/features/accounts/AICopilot";
 import { AccountTransactions } from "@/features/accounts/AccountTransactions";
 import { ConnectedAccounts } from "@/features/accounts/ConnectedAccounts";
-import { RiskExplanation } from "@/features/accounts/RiskExplanation";
+import { RiskEvidence } from "@/features/accounts/RiskEvidence";
 import { CasePicker } from "@/features/investigations/CasePicker";
 import { ApiError } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
@@ -21,10 +21,12 @@ import { connectionsOf, summarizeActivity } from "@/lib/activity";
 import { fetchAccountTransactions } from "@/lib/fetchAll";
 import { useApi } from "@/lib/hooks/useApi";
 import { formatAmount, formatDate, formatInt, titleCase } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/useLang";
 
 export function AccountDetailView({ accountId }: { accountId: string }) {
+  const { t } = useI18n();
   const account = useApi(`account:${accountId}`, (signal) => api.account(accountId, { signal }));
-  const report = useApi(`report:${accountId}`, (signal) => api.accountReport(accountId, { signal }));
+  const risk = useApi(`risk:${accountId}`, (signal) => api.accountRisk(accountId, { signal }));
   const history = useApi(`history:${accountId}`, (signal) => fetchAccountTransactions(accountId, signal));
   const network = useApi(`ego:${accountId}`, (signal) => api.accountNetwork(accountId, { max_nodes: 40 }, { signal }));
   const [counterparty, setCounterparty] = useState<string | null>(null);
@@ -37,33 +39,33 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
     const missing = account.error instanceof ApiError && account.error.status === 404;
     return (
       <>
-        <PageHeader title={missing ? "Account not found" : "Account"} back={<Link href="/accounts" className="text-accent hover:underline">All accounts</Link>} />
+        <PageHeader title={missing ? t.accountDetail.notFoundTitle : t.accountDetail.titleFallback} back={<Link href="/accounts" className="text-accent hover:underline">{t.accountDetail.back}</Link>} />
         {missing ? (
-          <EmptyState title={`No account ${accountId} in the active dataset`}>It may belong to a different dataset. Check the active dataset on the Data page.</EmptyState>
+          <EmptyState title={t.accountDetail.missingTitle(accountId)}>{t.accountDetail.missingBody}</EmptyState>
         ) : (
           <ErrorState error={account.error} onRetry={account.reload} />
         )}
       </>
     );
   }
-  if (!account.data) return <LoadingBlock rows={8} label="Loading account" />;
+  if (!account.data) return <LoadingBlock rows={8} label={t.accountDetail.loadingAccount} />;
   const a = account.data;
   const directionKnown = network.data?.directed ?? true;
 
   return (
     <>
       <PageHeader
-        back={<Link href="/accounts" className="text-accent hover:underline">All accounts</Link>}
+        back={<Link href="/accounts" className="text-accent hover:underline">{t.accountDetail.back}</Link>}
         title={<span className="font-mono text-2xl sm:text-3xl">{a.account_id}</span>}
-        subtitle={<span className="inline-flex flex-wrap items-center gap-2"><RiskBadge level={a.risk_level} /><span>Review priority {a.risk_score} of 100</span></span>}
+        subtitle={<span className="inline-flex flex-wrap items-center gap-2"><RiskBadge level={a.risk_level} /><span>{t.accountDetail.priorityOf(a.risk_score)}</span></span>}
         actions={
           <>
-            <LinkButton href={`/network?focus=${encodeURIComponent(a.account_id)}`} size="sm"><Network size={15} aria-hidden="true" /> Open in network explorer</LinkButton>
-            <Popover label="Add to case">
+            <LinkButton href={`/network?focus=${encodeURIComponent(a.account_id)}`} size="sm"><Network size={15} aria-hidden="true" /> {t.accountDetail.openInNetwork}</LinkButton>
+            <Popover label={t.accountDetail.addToCase}>
               <CasePicker
-                actionLabel="Add account"
+                actionLabel={t.accountDetail.addAccount}
                 newCaseAccounts={[a.account_id]}
-                newCaseTitle={`Review ${a.account_id}`}
+                newCaseTitle={t.accountDetail.reviewPrefix(a.account_id)}
                 onAdd={async (caseId) => { await api.addCaseAccount(caseId, a.account_id); }}
               />
             </Popover>
@@ -74,19 +76,19 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
       <div className="space-y-6">
         <ScoreNotice />
         {!directionKnown && (
-          <Notice tone="warning" title="Direction is unknown in this dataset">Sent and received cannot be told apart, so flow direction is shown as recorded and may not be reliable.</Notice>
+          <Notice tone="warning" title={t.accountDetail.unknownDirTitle}>{t.accountDetail.unknownDirBody}</Notice>
         )}
 
         <div className="grid gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <Card title="Account information">
+          <Card title={t.accountDetail.infoTitle}>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
               {[
-                ["Type", titleCase(a.account_type)],
-                ["Status", titleCase(a.account_status)],
-                ["Category", a.account_category ? titleCase(a.account_category) : "—"],
-                ["Country", a.country_code ?? "—"],
-                ["Opened", formatDate(a.account_opened_at)],
-                ["Data source", a.data_source],
+                [t.accountDetail.infoType, titleCase(a.account_type)],
+                [t.accountDetail.infoStatus, titleCase(a.account_status)],
+                [t.accountDetail.infoCategory, a.account_category ? titleCase(a.account_category) : "—"],
+                [t.accountDetail.infoCountry, a.country_code ?? "—"],
+                [t.accountDetail.infoOpened, formatDate(a.account_opened_at)],
+                [t.accountDetail.infoSource, a.data_source],
               ].map(([k, v]) => (
                 <div key={k}>
                   <dt className="text-ink-2">{k}</dt>
@@ -95,37 +97,37 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
               ))}
             </dl>
           </Card>
-          {report.error != null ? (
-            <ErrorState error={report.error} onRetry={report.reload} />
-          ) : report.data ? (
-            <RiskExplanation report={report.data} />
+          {risk.error != null ? (
+            <ErrorState error={risk.error} onRetry={risk.reload} />
+          ) : risk.data ? (
+            <RiskEvidence risk={risk.data} />
           ) : (
-            <Card title="Why this account was scored"><LoadingBlock label="Loading explanation" /></Card>
+            <Card title={t.riskEvidence.title}><LoadingBlock label={t.accountDetail.loadingExplanation} /></Card>
           )}
         </div>
 
-        <section aria-label="Indicators">
-          <h2 className="mb-2 text-lg font-semibold">Indicators from transaction history</h2>
+        <section aria-label={t.accountDetail.indicatorsHeading}>
+          <h2 className="mb-2 text-lg font-semibold">{t.accountDetail.indicatorsHeading}</h2>
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Stat label="Transactions" value={formatInt(a.transaction_count)} hint={`${formatInt(a.counterparties)} counterparties`} />
-            <Stat label="Received" value={formatAmount(a.total_inflow)} />
-            <Stat label="Sent" value={formatAmount(a.total_outflow)} />
+            <Stat label={t.accountDetail.indTx} value={formatInt(a.transaction_count)} hint={t.accountDetail.indCp(formatInt(a.counterparties))} />
+            <Stat label={t.accountDetail.indIn} value={formatAmount(a.total_inflow)} />
+            <Stat label={t.accountDetail.indOut} value={formatAmount(a.total_outflow)} />
             <Stat
-              label="Sent as share of received"
+              label={t.accountDetail.indRatio}
               value={activity?.outInRatio == null ? "—" : `${Math.round(activity.outInRatio * 100)}%`}
-              hint={activity?.outInRatio == null ? "Nothing received" : "A value near 100% means money leaves about as fast as it arrives"}
+              hint={activity?.outInRatio == null ? t.accountDetail.indRatioEmpty : t.accountDetail.indRatioHint}
             />
-            <Stat label="First activity" value={activity ? formatDate(activity.firstAt) : "…"} />
-            <Stat label="Last activity" value={activity ? formatDate(activity.lastAt) : "…"} />
-            <Stat label="Active days" value={activity ? formatInt(activity.activeDays) : "…"} />
-            <Stat label="Busiest day" value={activity?.peakDay ? `${activity.peakDayCount} tx` : "…"} hint={activity?.peakDay ? formatDate(activity.peakDay) : undefined} />
+            <Stat label={t.accountDetail.indFirst} value={activity ? formatDate(activity.firstAt) : "…"} />
+            <Stat label={t.accountDetail.indLast} value={activity ? formatDate(activity.lastAt) : "…"} />
+            <Stat label={t.accountDetail.indActiveDays} value={activity ? formatInt(activity.activeDays) : "…"} />
+            <Stat label={t.accountDetail.indPeakDay} value={activity?.peakDay ? `${activity.peakDayCount} ${t.accountDetail.txUnit}` : "…"} hint={activity?.peakDay ? formatDate(activity.peakDay) : undefined} />
           </dl>
         </section>
 
         {history.error != null ? (
           <ErrorState error={history.error} onRetry={history.reload} />
         ) : !history.data ? (
-          <Card title="Activity timeline"><LoadingBlock rows={5} label="Loading history" /></Card>
+          <Card title={t.activityChart.title}><LoadingBlock rows={5} label={t.accountDetail.loadingHistory} /></Card>
         ) : (
           <ActivityChart accountId={accountId} transactions={history.data.items} capped={history.data.capped} total={history.data.total} />
         )}
@@ -142,13 +144,13 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
               }}
             />
           ) : (
-            <Card title="Connected accounts"><LoadingBlock label="Loading connections" /></Card>
+            <Card title={t.connectedAccounts.title}><LoadingBlock label={t.accountDetail.loadingConnections} /></Card>
           )}
-          <Card title="Local network" description="This account and its busiest counterparties. Select one to see only the transactions with it.">
+          <Card title={t.accountDetail.localNetTitle} description={t.accountDetail.localNetDesc}>
             {network.error != null ? (
               <ErrorState error={network.error} onRetry={network.reload} />
             ) : !network.data ? (
-              <LoadingBlock rows={6} label="Loading network" />
+              <LoadingBlock rows={6} label={t.networkPage.loading} />
             ) : (
               <div className="space-y-3">
                 <NetworkCanvas
@@ -161,7 +163,7 @@ export function AccountDetailView({ accountId }: { accountId: string }) {
                   onSelectNode={(id) => setCounterparty(id && id !== accountId ? id : null)}
                 />
                 <NetworkLegend directed={network.data.directed} />
-                {network.data.truncated && <p className="text-xs text-ink-3">Showing the {network.data.nodes.length - 1} most active of {formatInt(network.data.total_candidates)} counterparties.</p>}
+                {network.data.truncated && <p className="text-xs text-ink-3">{t.accountDetail.localNetTruncated(network.data.nodes.length - 1, formatInt(network.data.total_candidates))}</p>}
               </div>
             )}
           </Card>

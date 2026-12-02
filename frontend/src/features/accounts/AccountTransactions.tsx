@@ -15,6 +15,7 @@ import type { Transaction } from "@/lib/api/schemas";
 import { counterpartyOf, directionOf } from "@/lib/activity";
 import { useApi } from "@/lib/hooks/useApi";
 import { formatAmount, formatDateTime, formatInt, titleCase } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/useLang";
 
 type View = "all" | "in" | "out";
 const PAGE_SIZE = 15;
@@ -28,6 +29,7 @@ export function AccountTransactions({
   counterparty: string | null;
   onCounterparty: (id: string | null) => void;
 }) {
+  const { t } = useI18n();
   const [view, setView] = useState<View>("all");
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<SortState>({ key: "timestamp", order: "desc" });
@@ -47,34 +49,34 @@ export function AccountTransactions({
   const { data, error, loading, reload } = useApi(`acct-tx:${JSON.stringify(query)}`, (signal) => api.transactions(query, { signal }));
 
   const columns: Column<Transaction>[] = [
-    { key: "ts", header: "When (UTC)", sortKey: "timestamp", cell: (t) => <span className="whitespace-nowrap">{formatDateTime(t.timestamp)}</span> },
+    { key: "ts", header: t.accountTx.colWhen, sortKey: "timestamp", cell: (tx) => <span className="whitespace-nowrap">{formatDateTime(tx.timestamp)}</span> },
     {
       key: "dir",
-      header: "Direction",
-      cell: (t) =>
-        directionOf(t, accountId) === "in" ? (
-          <span className="inline-flex items-center gap-1 text-ink-2"><ArrowDownLeft size={14} aria-hidden="true" /> Received</span>
+      header: t.accountTx.colDir,
+      cell: (tx) =>
+        directionOf(tx, accountId) === "in" ? (
+          <span className="inline-flex items-center gap-1 text-ink-2"><ArrowDownLeft size={14} aria-hidden="true" /> {t.accountTx.dirIn}</span>
         ) : (
-          <span className="inline-flex items-center gap-1 text-ink-2"><ArrowUpRight size={14} aria-hidden="true" /> Sent</span>
+          <span className="inline-flex items-center gap-1 text-ink-2"><ArrowUpRight size={14} aria-hidden="true" /> {t.accountTx.dirOut}</span>
         ),
     },
-    { key: "cp", header: "Counterparty", cell: (t) => <AccountLink id={counterpartyOf(t, accountId)} /> },
-    { key: "amt", header: "Amount", align: "right", sortKey: "amount", cell: (t) => <>{formatAmount(t.amount)} <span className="text-ink-3">{t.currency}</span></> },
-    { key: "type", header: "Type", cell: (t) => titleCase(t.transaction_type) },
-    { key: "chan", header: "Channel", cell: (t) => (t.transaction_channel ? titleCase(t.transaction_channel) : "—") },
-    { key: "id", header: "Transaction id", cell: (t) => <span className="font-mono text-xs text-ink-2">{t.transaction_id}</span> },
+    { key: "cp", header: t.accountTx.colCp, cell: (tx) => <AccountLink id={counterpartyOf(tx, accountId)} /> },
+    { key: "amt", header: t.accountTx.colAmt, align: "right", sortKey: "amount", cell: (tx) => <>{formatAmount(tx.amount)} <span className="text-ink-3">{tx.currency}</span></> },
+    { key: "type", header: t.accountTx.colType, cell: (tx) => titleCase(tx.transaction_type) },
+    { key: "chan", header: t.accountTx.colChan, cell: (tx) => (tx.transaction_channel ? titleCase(tx.transaction_channel) : "—") },
+    { key: "id", header: t.accountTx.colId, cell: (tx) => <span className="font-mono text-xs text-ink-2">{tx.transaction_id}</span> },
     {
       key: "ev",
-      header: "Evidence",
-      cell: (t) => (
-        <Popover label="Add to case">
+      header: t.accountTx.colEv,
+      cell: (tx) => (
+        <Popover label={t.accountTx.addToCase}>
           <CasePicker
-            actionLabel="Add as evidence"
+            actionLabel={t.accountTx.addAsEvidence}
             allowNew={false}
             newCaseAccounts={[accountId]}
             newCaseTitle=""
             onAdd={async (caseId) => {
-              await api.addEvidence(caseId, { kind: "transaction", transaction_ids: [t.transaction_id] });
+              await api.addEvidence(caseId, { kind: "transaction", transaction_ids: [tx.transaction_id] });
             }}
           />
         </Popover>
@@ -84,41 +86,41 @@ export function AccountTransactions({
 
   return (
     <Card
-      title="Transactions"
-      description="Every completed transaction this account sent or received. Add the ones that matter to a case as evidence."
+      title={t.accountTx.title}
+      description={t.accountTx.desc}
       action={
         <Segmented
-          label="Direction"
+          label={t.accountTx.dirLabel}
           value={view}
           onChange={(v) => { setView(v); setPage(1); }}
-          options={[{ value: "all", label: "All" }, { value: "in", label: "Received" }, { value: "out", label: "Sent" }]}
+          options={[{ value: "all", label: t.accountTx.dirAll }, { value: "in", label: t.accountTx.dirIn }, { value: "out", label: t.accountTx.dirOut }]}
         />
       }
     >
       {counterparty && (
         <p className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-          Only transactions with <AccountLink id={counterparty} />
-          <Button size="sm" variant="ghost" onClick={() => { onCounterparty(null); setPage(1); }}><X size={14} aria-hidden="true" /> Show all</Button>
+          {t.accountTx.onlyWith} <AccountLink id={counterparty} />
+          <Button size="sm" variant="ghost" onClick={() => { onCounterparty(null); setPage(1); }}><X size={14} aria-hidden="true" /> {t.accountTx.showAll}</Button>
         </p>
       )}
       {error != null ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data ? (
-        <LoadingBlock rows={6} label="Loading transactions" />
+        <LoadingBlock rows={6} label={t.accountTx.loading} />
       ) : data.items.length === 0 ? (
-        <EmptyState title="No transactions in this view" />
+        <EmptyState title={t.accountTx.empty} />
       ) : (
         <>
           <DataTable
-            caption={`Transactions of ${accountId}`}
+            caption={`${t.accountTx.title} ${accountId}`}
             columns={columns}
             rows={data.items}
-            rowKey={(t) => t.transaction_id}
+            rowKey={(tx) => tx.transaction_id}
             sort={sort}
             onSort={(key) => { setSort((s) => ({ key, order: s.key === key && s.order === "desc" ? "asc" : "desc" })); setPage(1); }}
             busy={loading}
           />
-          <p className="mt-2 text-sm text-ink-2 tabular">Total in this view: {formatAmount(data.total_amount)} across {formatInt(data.total)} transactions.</p>
+          <p className="mt-2 text-sm text-ink-2 tabular">{t.accountTx.totalInView(formatAmount(data.total_amount), formatInt(data.total))}</p>
           <Pagination page={page} pageSize={PAGE_SIZE} total={data.total} onPage={setPage} noun="transactions" />
         </>
       )}

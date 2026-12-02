@@ -63,6 +63,15 @@ export const api = {
   aiReport: (id: string, o: Sig = {}) =>
     request(`/investigations/${encodeURIComponent(id)}/report/ai`, { schema: S.AIReport, method: "POST", ...o }),
   aiStatus: (o: Sig = {}) => request("/meta/ai-status", { schema: S.AIStatus, ...o }),
+  accountRisk: (id: string, o: Sig = {}) =>
+    request(`/accounts/${encodeURIComponent(id)}/risk`, { schema: S.AccountRisk, ...o }),
+  createReport: (accountId: string, investigationId?: string, o: Sig = {}) =>
+    request("/reports", {
+      schema: S.ReportCreated,
+      method: "POST",
+      json: { account_id: accountId, ...(investigationId ? { investigation_id: investigationId } : {}) },
+      ...o,
+    }),
   accountNetwork: (id: string, q: NetworkQuery, o: Sig = {}) =>
     request(`/accounts/${encodeURIComponent(id)}/network`, { schema: S.Network, params: q as Params, ...o }),
   networkOverview: (q: NetworkQuery & { seed_count?: number }, o: Sig = {}) =>

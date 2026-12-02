@@ -93,31 +93,45 @@ def health():
 
 @router.get("/dashboard/summary")
 def dashboard_summary():
-    a,t,source,directed,s = _state()
-    return {"total_accounts":len(s),"total_transactions":len(t),
-      "high_risk_accounts":int((s["risk_level"]=="HIGH").sum()),"medium_risk_accounts":int((s["risk_level"]=="MEDIUM").sum()),
-      "low_risk_accounts":int((s["risk_level"]=="LOW").sum()),"total_transaction_amount":round(float(t.amount.sum()),2),
-      "data_source":source,"transaction_direction_known":directed,
-      "accounts_with_source_alerts":int((s.get("source_alert_count", 0)>0).sum()) if "source_alert_count" in s else 0,
-      "accounts_with_sar_flagged_alerts":int(s.get("source_alert_is_sar", False).sum()) if "source_alert_is_sar" in s else 0,
-      "source_sar_accounts":int(s.get("source_sar_flag", False).sum()) if "source_sar_flag" in s else 0,
-      "alert_transactions":int(t.get("is_alert_transaction", False).sum()) if "is_alert_transaction" in t else 0,
-      "risk_score_histogram":[{"lower":i*10,"upper":i*10+9,"count":int(((s["risk_score"]>=i*10)&(s["risk_score"]<(i+1)*10)).sum())} for i in range(10)],
-      "flag_counts":{str(flag):int(sum(flag in flags for flags in s["flags"])) for flag in sorted({f for flags in s["flags"] for f in flags})},
-      "notice":"Risk scores are heuristic review-priority scores, not probabilities of guilt. Source SAR/alert labels are metadata and are excluded from risk scoring."}
+    accounts, tx, source, directed, scored = _state()
+    bins = [(lo, lo + 10) for lo in range(0, 100, 10)]
+    hist = [{"lower": lo, "upper": hi,
+             "count": int(((scored.risk_score >= lo) & ((scored.risk_score < hi) if hi < 100 else (scored.risk_score <= hi))).sum())}
+            for lo, hi in bins]
+    flags = scored["flags"].explode().dropna()
+    return {
+        "total_accounts": int(len(scored)),
+        "total_transactions": int(len(tx)),
+        "high_risk_accounts": int((scored.risk_level == "HIGH").sum()),
+        "medium_risk_accounts": int((scored.risk_level == "MEDIUM").sum()),
+        "low_risk_accounts": int((scored.risk_level == "LOW").sum()),
+        "total_transaction_amount": round(float(tx.amount.sum()), 2),
+        "risk_score_histogram": hist,
+        "flag_counts": {str(k): int(v) for k, v in flags.value_counts().items()},
+        "data_source": source,
+        "transaction_direction_known": directed,
+        "accounts_with_source_alerts": int((scored.get("source_alert_count", 0) > 0).sum()) if "source_alert_count" in scored else 0,
+        "accounts_with_sar_flagged_alerts": int(scored.get("source_alert_is_sar", False).sum()) if "source_alert_is_sar" in scored else 0,
+        "source_sar_accounts": int(scored.get("source_sar_flag", False).sum()) if "source_sar_flag" in scored else 0,
+        "alert_transactions": int(tx.get("is_alert_transaction", False).sum()) if "is_alert_transaction" in tx else 0,
+        "notice": "Risk scores are heuristic review-priority scores, not probabilities of guilt. Source SAR/alert labels are metadata and are excluded from risk scoring.",
+    }
+
+
+SORT_FIELDS = {"risk_score", "ml_score", "anomaly_percentile", "transaction_count", "counterparties", "total_inflow", "total_outflow", "account_id"}
+
 
 @router.get("/accounts")
 def list_accounts(risk_level:str|None=None,search:str|None=None,flag:str|None=None,
                  sort:str="risk_score",order:str="desc",page:int=Query(1,ge=1),page_size:int=Query(25,ge=1,le=100)):
     *_,s = _state()
-    allowed = {"risk_score", "transaction_count", "counterparties", "total_inflow", "total_outflow", "account_id"}
-    if sort not in allowed or order not in {"asc", "desc"}:
-        raise HTTPException(422, "Invalid sort or order parameter")
+    if sort not in SORT_FIELDS or order not in {"asc", "desc"}:
+        raise HTTPException(422, f"sort must be one of {sorted(SORT_FIELDS)}")
     r=s.copy()
     if risk_level: r=r[r.risk_level==risk_level.upper()]
     if search: r=r[r.account_id.astype(str).str.contains(search,case=False,regex=False)]
     if flag: r=r[r["flags"].apply(lambda values: flag in (values or []))]
-    r=r.sort_values(sort, ascending=order=="asc", kind="stable")
+    r=r.sort_values([sort, "account_id"], ascending=[order=="asc", True], kind="stable", na_position="last")
     start=(page-1)*page_size
     return {"items":[_payload(x) for x in r.iloc[start:start+page_size].to_dict("records")],"total":len(r),"page":page,"page_size":page_size}
 

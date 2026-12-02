@@ -7,12 +7,13 @@ import { ChartCard } from "@/components/ui/ChartCard";
 import { ErrorState, LoadingBlock, Notice } from "@/components/ui/States";
 import type { ActiveQuality, QualityReport } from "@/lib/api/schemas";
 import { formatAmount, formatDate, formatInt, titleCase } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/useLang";
 
-function CountTable({ title, rows, raw = false }: { title: string; rows: Array<[string, number]>; raw?: boolean }) {
+function CountTable({ title, rows, raw = false, noneLabel }: { title: string; rows: Array<[string, number]>; raw?: boolean; noneLabel: string }) {
   return (
     <div>
       <h4 className="mb-1 text-sm font-semibold">{title}</h4>
-      {rows.length === 0 ? <p className="text-sm text-ink-3">None</p> : (
+      {rows.length === 0 ? <p className="text-sm text-ink-3">{noneLabel}</p> : (
         <table className="w-full text-sm">
           <caption className="sr-only">{title}</caption>
           <tbody>{rows.map(([k, v]) => <tr key={k} className="border-t border-line first:border-0"><td className="py-1">{raw ? k : titleCase(k)}</td><td className="tabular py-1 text-right">{formatInt(v)}</td></tr>)}</tbody>
@@ -35,7 +36,7 @@ function Histogram({ title, description, data, xLabel, seriesLabel, unit }: { ti
               <XAxis dataKey="range" tick={{ fill: "var(--ink-2)", fontSize: 11 }} tickLine={false} axisLine={{ stroke: "var(--line-strong)" }} interval="preserveStartEnd" label={{ value: xLabel, position: "insideBottom", offset: -2, fill: "var(--ink-3)", fontSize: 12 }} height={38} />
               <YAxis tick={{ fill: "var(--ink-2)", fontSize: 12 }} tickLine={false} axisLine={false} width={44} allowDecimals={false} />
               <Tooltip cursor={{ fill: "var(--surface-2)" }} content={({ active, payload }) => active && payload?.length ? <ChartTooltipBody title={`${payload[0].payload.range}`} rows={[{ label: seriesLabel, value: formatInt(Number(payload[0].value)), color: "var(--series-1)" }]} /> : null} />
-              <Bar dataKey="count" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={false} />
+              <Bar dataKey="count" fill="var(--series-1)" radius={[4, 4, 0, 0]} maxBarSize={40} isAnimationActive={true} animationDuration={600} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -52,7 +53,8 @@ function Histogram({ title, description, data, xLabel, seriesLabel, unit }: { ti
 }
 
 export function QualityBody({ q }: { q: QualityReport }) {
-  const t = q.totals;
+  const { t } = useI18n();
+  const tot = q.totals;
   const issues = [
     ...Object.entries(q.issue_counts.accounts).map(([k, v]) => [`accounts: ${k}`, v] as [string, number]),
     ...Object.entries(q.issue_counts.transactions).map(([k, v]) => [`transactions: ${k}`, v] as [string, number]),
@@ -70,27 +72,27 @@ export function QualityBody({ q }: { q: QualityReport }) {
   return (
     <div className="space-y-4">
       <dl className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Accounts accepted" value={formatInt(t.accounts_valid)} hint={`${formatInt(t.accounts_raw_rows)} rows read, ${formatInt(t.accounts_rejected)} rejected`} />
-        <Stat label="Transactions analysed" value={formatInt(t.transactions_valid_included)} hint={`${formatInt(t.transactions_raw_rows)} rows read`} />
-        <Stat label="Set aside by status" value={formatInt(t.transactions_excluded_by_status)} hint="Pending, failed or reversed" />
-        <Stat label="Transactions rejected" value={formatInt(t.transactions_rejected)} hint="Invalid rows, see issue counts" />
-        <Stat label="Accounts without transactions" value={formatInt(q.unique_accounts.accounts_without_transactions)} />
-        <Stat label="Time span" value={q.time_coverage.span_days === null ? "—" : `${Math.round(q.time_coverage.span_days)} days`} hint={`${formatDate(q.time_coverage.first_transaction)} to ${formatDate(q.time_coverage.last_transaction)}`} />
-        <Stat label="Days with activity" value={formatInt(q.time_coverage.distinct_days_with_activity)} />
-        <Stat label="Median amount" value={formatAmount(q.amount_distribution.quantiles.p50 ?? 0)} hint={`95th percentile ${formatAmount(q.amount_distribution.quantiles.p95 ?? 0)}`} />
+        <Stat label={t.quality.statAccValid} value={formatInt(tot.accounts_valid)} hint={t.quality.statAccHint(formatInt(tot.accounts_raw_rows), formatInt(tot.accounts_rejected))} />
+        <Stat label={t.quality.statTxValid} value={formatInt(tot.transactions_valid_included)} hint={t.quality.statTxHint(formatInt(tot.transactions_raw_rows))} />
+        <Stat label={t.quality.statTxExcl} value={formatInt(tot.transactions_excluded_by_status)} hint={t.quality.statTxExclHint} />
+        <Stat label={t.quality.statTxRej} value={formatInt(tot.transactions_rejected)} hint={t.quality.statTxRejHint} />
+        <Stat label={t.quality.statAccNoTx} value={formatInt(q.unique_accounts.accounts_without_transactions)} />
+        <Stat label={t.quality.statSpan} value={q.time_coverage.span_days === null ? "—" : `${Math.round(q.time_coverage.span_days)} ${t.common.days}`} hint={t.quality.statSpanTo(formatDate(q.time_coverage.first_transaction), formatDate(q.time_coverage.last_transaction))} />
+        <Stat label={t.quality.statActiveDays} value={formatInt(q.time_coverage.distinct_days_with_activity)} />
+        <Stat label={t.quality.statMedian} value={formatAmount(q.amount_distribution.quantiles.p50 ?? 0)} hint={t.quality.statP95(formatAmount(q.amount_distribution.quantiles.p95 ?? 0))} />
       </dl>
       <div className="grid gap-4 xl:grid-cols-2">
-        <Histogram title="Transaction amounts" description="Transactions per amount range, on a log scale." data={amountBins} xLabel="Amount" seriesLabel="Transactions" unit="Amount range" />
-        <Histogram title="Activity per account" description="How many accounts have each number of transactions." data={freqBins} xLabel="Transactions per account" seriesLabel="Accounts" unit="Transactions" />
+        <Histogram title={t.quality.histAmtTitle} description={t.quality.histAmtDesc} data={amountBins} xLabel={t.quality.histAmtX} seriesLabel={t.dashboard.statTx} unit={t.quality.histAmtUnit} />
+        <Histogram title={t.quality.histFreqTitle} description={t.quality.histFreqDesc} data={freqBins} xLabel={t.quality.histFreqX} seriesLabel={t.dashboard.statAccounts} unit={t.quality.histFreqUnit} />
       </div>
-      <Card title="Problems and gaps">
+      <Card title={t.quality.problemsTitle}>
         <div className="grid gap-5 md:grid-cols-3">
-          <CountTable title="Validation findings" rows={issues} />
-          <CountTable title="Missing values" rows={missing} />
-          <CountTable title="Duplicates" rows={[["accounts", q.duplicate_records.accounts], ["transactions, exact", q.duplicate_records.transactions_exact], ["transactions, same id", q.duplicate_records.transactions_id_conflict]].filter(([, v]) => (v as number) > 0) as Array<[string, number]>} />
+          <CountTable title={t.quality.valFindings} rows={issues} noneLabel={t.common.none} />
+          <CountTable title={t.quality.missingValues} rows={missing} noneLabel={t.common.none} />
+          <CountTable title={t.quality.duplicates} rows={[[t.quality.dupAccounts, q.duplicate_records.accounts], [t.quality.dupTxExact, q.duplicate_records.transactions_exact], [t.quality.dupTxConflict, q.duplicate_records.transactions_id_conflict]].filter(([, v]) => (v as number) > 0) as Array<[string, number]>} noneLabel={t.common.none} />
         </div>
         <div className="mt-5 grid gap-5 md:grid-cols-4">
-          {Object.entries(q.categorical_distributions).map(([k, v]) => <CountTable key={k} title={titleCase(k)} raw={k === "currency"} rows={Object.entries(v).sort((a, b) => b[1] - a[1])} />)}
+          {Object.entries(q.categorical_distributions).map(([k, v]) => <CountTable key={k} title={titleCase(k)} raw={k === "currency"} rows={Object.entries(v).sort((a, b) => b[1] - a[1])} noneLabel={t.common.none} />)}
         </div>
       </Card>
     </div>
@@ -102,15 +104,16 @@ function formatCompactAmount(n: number): string {
 }
 
 export function QualityPanel({ data, error, onRetry }: { data: ActiveQuality | null; error: unknown; onRetry: () => void }) {
+  const { t } = useI18n();
   if (error != null) return <ErrorState error={error} onRetry={onRetry} />;
-  if (!data) return <LoadingBlock rows={6} label="Loading data quality" />;
+  if (!data) return <LoadingBlock rows={6} label={t.quality.loading} />;
   return (
     <div className="space-y-4">
       {!data.dataset.direction_known && (
-        <Notice tone="warning" title="Transfer direction is not recorded in this dataset">Directional measures and candidate paths are switched off for it.</Notice>
+        <Notice tone="warning" title={t.quality.unknownDirTitle}>{t.quality.unknownDirBody}</Notice>
       )}
       {data.dataset.adapter_assumptions.length > 0 && (
-        <Notice tone="warning" title="Assumptions made when reading this dataset">
+        <Notice tone="warning" title={t.quality.assumptionsTitle}>
           <ul className="list-disc pl-5">{data.dataset.adapter_assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
         </Notice>
       )}

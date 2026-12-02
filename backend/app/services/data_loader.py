@@ -48,6 +48,10 @@ def normalize_accounts(df: pd.DataFrame) -> pd.DataFrame:
 
     out["account_type"] = _column(df, ["acct_type", "type", "ACCOUNT_TYPE"], "").fillna("").astype(str)
     out["account_status"] = _column(df, ["acct_stat", "account_status"], "").fillna("").astype(str)
+    out["account_category"] = out["business"].replace("", pd.NA)
+    out["country_code"] = out["country"].replace("", pd.NA)
+    opened = _column(df, ["account_opened_at"], "")
+    out["account_opened_at"] = pd.to_datetime(opened, utc=True, errors="coerce")
     out["currency"] = _column(df, ["acct_rptng_crncy", "currency"], "").fillna("").astype(str)
     out["branch_id"] = _column(df, ["branch_id"], "").fillna("").astype(str)
     out["open_date"] = _column(df, ["open_dt", "open_date"], "").fillna("").astype(str)
@@ -322,6 +326,9 @@ def _load_uploaded_dataset(spec):
         "business": acc.get("account_category", ""), "initial_balance": 0.0,
         "account_type": acc.get("account_type", "UNKNOWN"),
         "account_status": acc.get("account_status", "UNKNOWN"), "currency": "",
+        "account_category": acc.get("account_category", pd.NA),
+        "country_code": acc.get("country_code", pd.NA),
+        "account_opened_at": pd.to_datetime(acc.get("account_opened_at", ""), utc=True, errors="coerce"),
         "open_date": acc.get("account_opened_at", ""), "close_date": "",
         "prior_sar_flag": False, "source_suspicious": False, "source_fraud": False,
     })
@@ -351,6 +358,9 @@ def _load_synthetic_dataset(spec):
         "country": acc.get("country_code", ""), "business": acc.get("account_category", ""),
         "initial_balance": 0.0, "account_type": acc.get("account_type", "UNKNOWN"),
         "account_status": acc.get("account_status", "UNKNOWN"), "currency": "USD",
+        "account_category": acc.get("account_category", pd.NA),
+        "country_code": acc.get("country_code", pd.NA),
+        "account_opened_at": pd.to_datetime(acc.get("account_opened_at", ""), utc=True, errors="coerce"),
         "open_date": acc.get("account_opened_at", ""), "close_date": "",
         "prior_sar_flag": False, "source_suspicious": False, "source_fraud": False})
     transactions = pd.DataFrame({"transaction_id": tx["transaction_id"].astype(str),
@@ -363,6 +373,20 @@ def _load_synthetic_dataset(spec):
         "transaction_status": tx["transaction_status"].astype(str)})
     return accounts, transactions, "mule_sherlock_synthetic_demo", True
 
+def _load_spec_dataset(spec: DatasetSpec | None):
+    if spec is not None and spec.kind == "upload":
+        return _load_uploaded_dataset(spec)
+    if spec is not None and spec.kind == "synthetic":
+        return _load_synthetic_dataset(spec)
+    if spec is not None and spec.id == "amlsim_sample":
+        accounts = normalize_accounts(_read_csv(spec.accounts_path))
+        tx, directed = normalize_transactions(_read_csv(spec.transactions_path))
+        known = set(accounts.account_id.astype(str))
+        tx = tx[tx.source_account.astype(str).isin(known) & tx.target_account.astype(str).isin(known)].reset_index(drop=True)
+        return (accounts, tx, "ibm_amlsim_sample", directed)
+    return _load_default_dataset()
+
+
 def load_dataset():
     dataset_id = active_dataset_id()
     spec = get_spec(dataset_id) if dataset_id else None
@@ -372,17 +396,14 @@ def load_dataset():
     key = (dataset_id, stamps)
     if _DATA_CACHE["key"] == key and _DATA_CACHE["value"] is not None:
         return _DATA_CACHE["value"]
-    if spec is not None and spec.kind == "upload":
-        value = _load_uploaded_dataset(spec)
-    elif spec is not None and spec.kind == "synthetic":
-        value = _load_synthetic_dataset(spec)
-    elif spec is not None and spec.id == "amlsim_sample":
-        accounts = normalize_accounts(_read_csv(spec.accounts_path))
-        tx, directed = normalize_transactions(_read_csv(spec.transactions_path))
-        known = set(accounts.account_id.astype(str))
-        tx = tx[tx.source_account.astype(str).isin(known) & tx.target_account.astype(str).isin(known)].reset_index(drop=True)
-        value = (accounts, tx, "ibm_amlsim_sample", directed)
-    else:
-        value = _load_default_dataset()
+    value = _load_spec_dataset(spec)
     _DATA_CACHE["key"], _DATA_CACHE["value"] = key, value
     return value
+
+
+def load_dataset_by_id(dataset_id: str) -> tuple[pd.DataFrame, pd.DataFrame, str, bool]:
+    """Like `load_dataset` for any known dataset, without making it active. Raises KeyError for an unknown id."""
+    spec = get_spec(dataset_id)
+    if spec is None:
+        raise KeyError(dataset_id)
+    return _load_spec_dataset(spec)

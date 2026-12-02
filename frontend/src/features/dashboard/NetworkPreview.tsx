@@ -7,24 +7,26 @@ import { EmptyState, ErrorState, LoadingBlock } from "@/components/ui/States";
 import { NetworkCanvas, NetworkLegend } from "@/components/network/NetworkCanvas";
 import { api } from "@/lib/api/endpoints";
 import { useApi } from "@/lib/hooks/useApi";
+import { useI18n } from "@/lib/i18n/useLang";
 
 export function NetworkPreview() {
   const router = useRouter();
+  const { t } = useI18n();
   const { data, error, reload } = useApi("network-preview", (signal) =>
     api.networkOverview({ max_nodes: 40, seed_count: 6 }, { signal }),
   );
   return (
     <Card
-      title="Network overview"
-      description="Highest-scored accounts and their busiest counterparties. Select an account to open its file."
-      action={<Link href="/network" className="text-sm text-accent hover:underline">Open explorer</Link>}
+      title={t.dashboard.netTitle}
+      description={t.dashboard.netDesc}
+      action={<Link href="/network" className="text-sm text-accent hover:underline">{t.dashboard.netOpen}</Link>}
     >
       {error != null ? (
         <ErrorState error={error} onRetry={reload} />
       ) : !data ? (
-        <LoadingBlock rows={6} label="Loading network" />
+        <LoadingBlock rows={6} label={t.common.loading} />
       ) : data.nodes.length === 0 ? (
-        <EmptyState title="No transactions to draw" />
+        <EmptyState title={t.dashboard.netEmpty} />
       ) : (
         <div className="space-y-3">
           <NetworkCanvas
