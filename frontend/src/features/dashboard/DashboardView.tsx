@@ -1,9 +1,12 @@
 "use client";
 
+import { Play } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
 import { Notice, ErrorState, LoadingBlock, ScoreNotice } from "@/components/ui/States";
 import { PageHeader, Stat } from "@/components/ui/Card";
+import { Button } from "@/components/ui/Button";
+import { replaySherlockIntro, SherlockIntro } from "@/components/layout/SherlockIntro";
 import { api } from "@/lib/api/endpoints";
 import { useApi } from "@/lib/hooks/useApi";
 import { formatAmount, formatInt } from "@/lib/format";
@@ -41,6 +44,7 @@ export function DashboardView() {
 
   return (
     <>
+      <SherlockIntro />
       <PageHeader
         badge={
           <span className="inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
@@ -50,6 +54,11 @@ export function DashboardView() {
         }
         title={t.dashboard.title}
         subtitle={t.dashboard.subtitle}
+        actions={
+          <Button variant="secondary" onClick={replaySherlockIntro}>
+            <Play size={15} aria-hidden="true" /> {t.intro.replay}
+          </Button>
+        }
       />
       {error != null ? (
         <ErrorState error={error} onRetry={reload} />

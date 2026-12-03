@@ -2,6 +2,13 @@ export type Lang = "vi" | "en";
 
 const vi = {
   langName: "Tiếng Việt",
+  intro: {
+    skip: "Bỏ qua",
+    enter: "Bắt đầu điều tra",
+    replay: "Xem lại intro",
+    ledger: "Sổ giao dịch",
+    mascot: "Linh vật MoMo đang vẫy tay",
+  },
   brand: {
     tagline: "Mỗi giao dịch đều để lại dấu vết.",
     trackBadge: "MoMo Anti-Fraud",
@@ -698,6 +705,13 @@ const vi = {
 
 const en: typeof vi = {
   langName: "English",
+  intro: {
+    skip: "Skip intro",
+    enter: "Start investigating",
+    replay: "Replay intro",
+    ledger: "Transaction ledger",
+    mascot: "MoMo mascot waving",
+  },
   brand: {
     tagline: "Every transaction leaves a clue.",
     trackBadge: "MoMo Anti-Fraud",
