@@ -2,6 +2,7 @@
 
 import { Activity, Radio, Zap } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { RiskBadge } from "@/components/ui/Risk";
 import { AccountLink } from "@/features/accounts/AccountLink";
@@ -9,6 +10,7 @@ import { errorMessage } from "@/lib/api/client";
 import { api } from "@/lib/api/endpoints";
 import type { StreamScoreChange, StreamStatus, StreamTxItem } from "@/lib/api/schemas";
 import { formatAmount, formatDateTime, formatInt } from "@/lib/format";
+import { useApi } from "@/lib/hooks/useApi";
 import { useI18n } from "@/lib/i18n/useLang";
 import { flagLabel } from "@/lib/labels";
 
@@ -19,7 +21,10 @@ const LIVE_INTERVAL_MS = 2500;
 
 export function StreamPanel({ onChanged }: { onChanged: () => void }) {
   const { lang, t } = useI18n();
-  const [status, setStatus] = useState<StreamStatus | null>(null);
+  const stream = useApi("stream-status", (signal) => api.streamStatus({ signal }));
+  const [updatedStatus, setStatus] = useState<StreamStatus | null>(null);
+  const [running, setRunning] = useState(false);
+  const status = updatedStatus ?? stream.data;
   const [busy, setBusy] = useState<"init" | "step" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [recentTx, setRecentTx] = useState<StreamTxItem[]>([]);
@@ -31,38 +36,32 @@ export function StreamPanel({ onChanged }: { onChanged: () => void }) {
     onChangedRef.current = onChanged;
   });
 
-  // Automatically attach to live feed on mount (pre-splits latest 1/10 as incoming stream if idle).
-  useEffect(() => {
-    let cancelled = false;
-    api.streamStatus()
-      .then(async (s) => {
-        if (cancelled) return;
-        if (s.active) {
-          setStatus(s);
-          return;
-        }
-        setBusy("init");
-        try {
-          const started = await api.streamStart({
-            initial_ratio: DEFAULT_INITIAL_RATIO,
-            batch_size: LIVE_BATCH_SIZE,
-          });
-          if (cancelled) return;
-          setStatus(started.status);
-          onChangedRef.current();
-        } catch (e) {
-          if (!cancelled) setError(errorMessage(e));
-        } finally {
-          if (!cancelled) setBusy(null);
-        }
-      })
-      .catch(() => {
-        /* ignore initial probe error; main Dashboard handles API reachability */
+  async function toggleStream() {
+    if (running) {
+      setRunning(false);
+      return;
+    }
+    if (!status || busy) return;
+    setError(null);
+    if (status.active) {
+      setRunning(true);
+      return;
+    }
+    setBusy("init");
+    try {
+      const started = await api.streamStart({
+        initial_ratio: DEFAULT_INITIAL_RATIO,
+        batch_size: LIVE_BATCH_SIZE,
       });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      setStatus(started.status);
+      setRunning(true);
+      onChangedRef.current();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  }
 
   const ingestNext = useCallback(async () => {
     setBusy("step");
@@ -85,6 +84,7 @@ export function StreamPanel({ onChanged }: { onChanged: () => void }) {
       onChangedRef.current();
     } catch (e) {
       setError(errorMessage(e));
+      setRunning(false);
     } finally {
       setBusy(null);
     }
@@ -92,40 +92,49 @@ export function StreamPanel({ onChanged }: { onChanged: () => void }) {
 
   // Continuous live update loop: waits for each ingestion cycle before scheduling the next.
   useEffect(() => {
-    if (!status?.active || status.completed || busy !== null || error !== null) return;
+    if (!running || !status?.active || status.completed || busy !== null) return;
     const delay = lastBatchMeta === null ? INITIAL_TICK_MS : LIVE_INTERVAL_MS;
     const timer = setTimeout(() => {
       void ingestNext();
     }, delay);
     return () => clearTimeout(timer);
-  }, [status?.active, status?.completed, busy, error, lastBatchMeta, ingestNext]);
+  }, [running, status?.active, status?.completed, busy, lastBatchMeta, ingestNext]);
 
   const active = Boolean(status?.active);
   const completed = Boolean(status?.completed);
+  const live = running && active && !completed;
 
   return (
     <Card
-      className={active && !completed ? "border-accent/45" : undefined}
+      className={live ? "border-accent/45" : undefined}
       title={
         <span className="flex flex-wrap items-center gap-2.5">
-          <Radio size={18} className={active && !completed ? "text-accent" : "text-ink-3"} aria-hidden="true" />
+          <Radio size={18} className={live ? "text-accent" : "text-ink-3"} aria-hidden="true" />
           <span>{t.stream.title}</span>
           {active ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">
-              {!completed && <span className="animate-pulse-dot inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />}
-              {completed ? t.stream.modeDone : t.stream.modeLive}
+              {live && <span className="animate-pulse-dot inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />}
+              {completed ? t.stream.modeDone : live ? t.stream.modeLive : t.stream.modePaused}
             </span>
           ) : (
             <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-ink-2">
-              {t.stream.modeIdle}
+              {status ? t.stream.modeIdle : stream.loading ? t.common.loading : t.common.errorTitle}
             </span>
           )}
         </span>
       }
       description={t.stream.subtitle}
+      action={stream.error != null ? (
+        <Button size="sm" onClick={stream.reload}>{t.common.retry}</Button>
+      ) : status && !completed ? (
+        <Button size="sm" onClick={toggleStream} disabled={busy !== null && !running}>
+          {busy === "init" ? t.stream.starting : live ? t.stream.pause : active ? t.stream.resume : t.stream.start}
+        </Button>
+      ) : undefined}
     >
       <div className="space-y-4">
         {error && <p role="alert" className="text-sm text-high">{error}</p>}
+        {stream.error != null && <p role="alert" className="text-sm text-high">{errorMessage(stream.error)}</p>}
 
         {active && status && (
           <div className="space-y-4">

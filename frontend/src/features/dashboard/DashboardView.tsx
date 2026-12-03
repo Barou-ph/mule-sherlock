@@ -1,23 +1,38 @@
 "use client";
 
-import { useState } from "react";
+import dynamic from "next/dynamic";
+import { useEffect, useRef, useState } from "react";
 import { Notice, ErrorState, LoadingBlock, ScoreNotice } from "@/components/ui/States";
 import { PageHeader, Stat } from "@/components/ui/Card";
 import { api } from "@/lib/api/endpoints";
 import { useApi } from "@/lib/hooks/useApi";
 import { formatAmount, formatInt } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/useLang";
-import { NetworkPreview } from "@/features/dashboard/NetworkPreview";
-import { PatternCounts } from "@/features/dashboard/PatternCounts";
-import { RiskHistogram } from "@/features/dashboard/RiskHistogram";
 import { StreamPanel } from "@/features/dashboard/StreamPanel";
 import { TopAccounts } from "@/features/dashboard/TopAccounts";
-import { VolumeChart } from "@/features/dashboard/VolumeChart";
+
+const NetworkPreview = dynamic(() => import("./NetworkPreview").then((module) => module.NetworkPreview));
+const PatternCounts = dynamic(() => import("./PatternCounts").then((module) => module.PatternCounts));
+const RiskHistogram = dynamic(() => import("./RiskHistogram").then((module) => module.RiskHistogram));
+const VolumeChart = dynamic(() => import("./VolumeChart").then((module) => module.VolumeChart));
 
 export function DashboardView() {
   const [streamVersion, setStreamVersion] = useState(0);
   const { data, error, reload } = useApi(`summary:${streamVersion}`, (signal) => api.summary({ signal }));
   const { t } = useI18n();
+  const networkSection = useRef<HTMLDivElement>(null);
+  const [loadNetwork, setLoadNetwork] = useState(false);
+  const hasData = data != null && error == null;
+
+  useEffect(() => {
+    const section = networkSection.current;
+    if (!section || loadNetwork) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setLoadNetwork(true);
+    }, { rootMargin: "300px" });
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, [hasData, loadNetwork]);
 
   function handleStreamChanged() {
     setStreamVersion((v) => v + 1);
@@ -69,7 +84,9 @@ export function DashboardView() {
           </div>
           <div className="animate-fade-up stagger-4 grid gap-6 2xl:grid-cols-2">
             <TopAccounts refreshKey={streamVersion} />
-            <NetworkPreview refreshKey={streamVersion} />
+            <div ref={networkSection} className="min-h-[420px]">
+              {loadNetwork && <NetworkPreview refreshKey={streamVersion} />}
+            </div>
           </div>
         </div>
       )}

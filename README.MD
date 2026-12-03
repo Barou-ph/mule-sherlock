@@ -25,7 +25,7 @@ Mule Sherlock is an AI-assisted investigation workspace for financial-crime oper
 
 ## Run locally (Windows PowerShell)
 
-### 1. Backend (`http://127.0.0.1:8000`)
+### 1. Backend (`http://127.0.0.1:8001`)
 
 ```powershell
 cd backend
@@ -34,11 +34,11 @@ cd backend
 
 $env:MULE_DATA_DIR = "..\data"
 $env:CORS_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000,http://localhost:3001,http://127.0.0.1:3001"
-.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
-API docs: `http://127.0.0.1:8000/docs`  
-Health: `http://127.0.0.1:8000/api/v1/health`
+- API docs: `http://127.0.0.1:8001/docs`
+- Health: `http://127.0.0.1:8001/api/v1/health`
 
 ### 2. Frontend (new terminal, `http://localhost:3000`)
 
@@ -49,7 +49,7 @@ Copy-Item .env.example .env.local
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend defaults to `http://127.0.0.1:8000`; change `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local` if you run the backend on another port.
+Open `http://localhost:3000`. The frontend defaults to `http://127.0.0.1:8001`; change `NEXT_PUBLIC_API_BASE_URL` in `frontend/.env.local` if you run the backend on another port.
 
 ### 3. Run tests
 
@@ -83,7 +83,7 @@ npm run build
 | `MAX_UPLOAD_BYTES` / `MULE_MAX_UPLOAD_BYTES` | Backend | Maximum CSV upload size per file; default 25 MiB |
 | `MULE_DB_PATH` | Backend | Optional SQLite case database path |
 | `MULE_MODEL_DIR` | Backend | Optional trained ML model bundle directory |
-| `NEXT_PUBLIC_API_BASE_URL` | Frontend | Backend origin without `/api/v1`; local default `http://127.0.0.1:8000` |
+| `NEXT_PUBLIC_API_BASE_URL` | Frontend | Backend origin without `/api/v1`; local default `http://127.0.0.1:8001` |
 
 ## Repository map
 

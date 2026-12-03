@@ -107,14 +107,21 @@ export function QualityPanel({ data, error, onRetry }: { data: ActiveQuality | n
   const { t } = useI18n();
   if (error != null) return <ErrorState error={error} onRetry={onRetry} />;
   if (!data) return <LoadingBlock rows={6} label={t.quality.loading} />;
+
+  const assumptions = data.dataset.adapter_assumptions.filter(
+    (assumption) =>
+      assumption !== "account_type defaulted to PERSONAL and account_status to ACTIVE (not provided by AMLSim)." &&
+      assumption !== "currency defaulted to USD; status defaulted to COMPLETED.",
+  );
+
   return (
     <div className="space-y-4">
       {!data.dataset.direction_known && (
         <Notice tone="warning" title={t.quality.unknownDirTitle}>{t.quality.unknownDirBody}</Notice>
       )}
-      {data.dataset.adapter_assumptions.length > 0 && (
+      {assumptions.length > 0 && (
         <Notice tone="warning" title={t.quality.assumptionsTitle}>
-          <ul className="list-disc pl-5">{data.dataset.adapter_assumptions.map((a) => <li key={a}>{a}</li>)}</ul>
+          <ul className="list-disc pl-5">{assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}</ul>
         </Notice>
       )}
       <QualityBody q={data} />

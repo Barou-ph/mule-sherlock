@@ -41,7 +41,7 @@ const vi = {
     loading: "Đang tải",
     retry: "Thử lại",
     errorTitle: "Không thể tải dữ liệu",
-    networkHint: "Hãy khởi động backend (uvicorn app.main:app --port 8000) rồi thử lại.",
+    networkHint: "Hãy kiểm tra backend đang chạy tại địa chỉ API đã cấu hình rồi thử lại.",
     scoreNotice:
       "Điểm rủi ro là tín hiệu ưu tiên rà soát dựa trên các quy tắc minh bạch. Đây không phải bằng chứng tài khoản phạm pháp, và hệ thống không tự động khóa tài khoản hay đóng băng dòng tiền.",
     chart: "Biểu đồ",
@@ -630,8 +630,13 @@ const vi = {
   },
   stream: {
     title: "Giám sát giao dịch thời gian thực",
-    subtitle: "Hệ thống tự động tiếp nhận giao dịch phát sinh liên tục, chấm điểm rủi ro lại và phát hiện bất thường tức thời.",
-    modeIdle: "Đang kết nối luồng dữ liệu…",
+    subtitle: "Bật luồng mô phỏng để theo dõi giao dịch đến và cập nhật điểm rủi ro theo từng đợt.",
+    modeIdle: "Chưa chạy",
+    modePaused: "Đang tạm dừng",
+    start: "Bật luồng mô phỏng",
+    starting: "Đang khởi động…",
+    pause: "Tạm dừng",
+    resume: "Tiếp tục",
     modeLive: "LIVE · Đang cập nhật",
     modeDone: "Đã đồng bộ mới nhất",
     progressText: (cur: string, total: string, pct: number, rem: string) =>
@@ -649,6 +654,47 @@ const vi = {
     scoreUp: (before: number, after: number, delta: number) => `${before} → ${after} (+${delta})`,
     lastBatchSummary: (ingested: number, escalations: number) =>
       `Đợt cập nhật vừa rồi: +${ingested} giao dịch · ${escalations} tài khoản bị nâng mức rủi ro`,
+  },
+  copilot: {
+    title: "Trợ lý điều tra Sherlock AI",
+    subtitle: "Hỏi đáp trực tiếp trên bằng chứng giao dịch và điểm rủi ro từ backend. Kết quả chỉ mang tính hỗ trợ rà soát.",
+    fabLabel: "Hỏi đáp Sherlock AI",
+    statusOnline: (model: string) => `Đã cấu hình · ${model}`,
+    statusError: "Không kiểm tra được trạng thái AI",
+    statusOffline: "Chưa gắn OPENAI_API_KEY",
+    statusChecking: "Đang kiểm tra kết nối AI…",
+    contextLabel: "Phạm vi hỏi đáp",
+    scopeOverview: "Toàn bộ hệ thống (Tổng quan)",
+    accountOption: (id: string, score: number) => `${id} (Điểm ${score})`,
+    welcomeOverview:
+      "Xin chào! Tôi là Sherlock AI. Bạn có thể hỏi tôi về bức tranh rủi ro toàn hệ thống hoặc chọn một tài khoản nghi vấn bên trên để phân tích chuyên sâu.",
+    welcomeAccount: (id: string) =>
+      `Đang phân tích ngữ cảnh tài khoản ${id}. Hãy đặt câu hỏi hoặc chọn nhanh một gợi ý bên dưới.`,
+    promptsOverview: [
+      "Tóm tắt bức tranh rủi ro và các tài khoản cần ưu tiên rà soát nhất hiện nay?",
+      "Những mẫu hành vi gian lận nào đang xuất hiện nhiều nhất trong dữ liệu?",
+      "Đề xuất quy trình kiểm tra ưu tiên cho nhóm tài khoản điểm cao nhất?",
+    ] as readonly string[],
+    promptsAccount: [
+      "Phân tích hành vi đáng ngờ của tài khoản này và trích dẫn mã giao dịch bằng chứng.",
+      "Giải thích vì sao tài khoản này được xếp mức ưu tiên rà soát như hiện tại?",
+      "Đề xuất các bước kiểm tra tiếp theo cho chuyên viên điều tra.",
+    ] as readonly string[],
+    inputPlaceholder: "Nhập câu hỏi điều tra (Nhấn Enter để gửi, Shift+Enter xuống dòng)…",
+    send: "Gửi",
+    clearChat: "Làm mới hội thoại",
+    thinking: "Sherlock đang tổng hợp bằng chứng và phân tích…",
+    unavailableTitle: "Chưa thể gọi Sherlock AI",
+    unavailableHint:
+      "Hãy kiểm tra biến OPENAI_API_KEY trong backend/.env rồi khởi động lại backend.",
+    keyFindings: "Phát hiện chính",
+    evidenceTx: "Mã GD bằng chứng",
+    noTxCited: "Không trích dẫn mã GD cụ thể",
+    recommendedActions: "Đề xuất hành động cho kiểm soát viên",
+    limitations: "Giới hạn dữ liệu",
+    modelMeta: (model: string, score: number, level: string) => `${model} · Điểm ${score}/100 (${level})`,
+    minCharsHint: "Nhập ít nhất 5 ký tự để đặt câu hỏi.",
+    closeAria: "Đóng hộp chat Sherlock AI",
   },
 };
 
@@ -692,7 +738,7 @@ const en: typeof vi = {
     loading: "Loading",
     retry: "Retry",
     errorTitle: "Could not load this data",
-    networkHint: "Start the backend (uvicorn app.main:app --port 8000) and retry.",
+    networkHint: "Check that the backend is running at the configured API address, then retry.",
     scoreNotice:
       "A risk score is an investigation-prioritization signal produced by simple rules. It is not proof that an account is involved in financial crime, and nothing here blocks accounts or freezes funds.",
     chart: "Chart",
@@ -1280,8 +1326,13 @@ const en: typeof vi = {
   },
   stream: {
     title: "Real-Time Transaction Monitor",
-    subtitle: "New transactions are ingested continuously in the background to re-score risk and surface suspicious activity immediately.",
-    modeIdle: "Connecting live feed…",
+    subtitle: "Start the simulation to follow incoming transactions and see risk scores update after each batch.",
+    modeIdle: "Not started",
+    modePaused: "Paused",
+    start: "Start simulation",
+    starting: "Starting…",
+    pause: "Pause",
+    resume: "Resume",
     modeLive: "LIVE · Updating",
     modeDone: "Up to date",
     progressText: (cur: string, total: string, pct: number, rem: string) =>
@@ -1299,6 +1350,47 @@ const en: typeof vi = {
     scoreUp: (before: number, after: number, delta: number) => `${before} → ${after} (+${delta})`,
     lastBatchSummary: (ingested: number, escalations: number) =>
       `Latest update: +${ingested} transactions · ${escalations} accounts escalated`,
+  },
+  copilot: {
+    title: "Sherlock AI Copilot",
+    subtitle: "Ask questions grounded in backend transaction evidence and risk signals. Output is advisory and requires analyst review.",
+    fabLabel: "Ask Sherlock AI",
+    statusOnline: (model: string) => `Configured · ${model}`,
+    statusError: "Could not check AI status",
+    statusOffline: "OPENAI_API_KEY not set",
+    statusChecking: "Checking AI status…",
+    contextLabel: "Scope",
+    scopeOverview: "System-wide (Dataset overview)",
+    accountOption: (id: string, score: number) => `${id} (Score ${score})`,
+    welcomeOverview:
+      "Hello! I'm Sherlock AI. Ask me about system-wide risk trends or select a flagged account above for transaction-level investigation.",
+    welcomeAccount: (id: string) =>
+      `Focused on account ${id}. Ask any question below or pick a quick prompt to investigate its evidence.`,
+    promptsOverview: [
+      "Summarize the overall risk posture and which accounts need urgent review?",
+      "Which suspicious behavioral patterns appear most frequently in this dataset?",
+      "What review workflow do you recommend for the top high-risk accounts?",
+    ],
+    promptsAccount: [
+      "Analyze this account's suspicious behavior and cite supporting transaction IDs.",
+      "Why was this account assigned its current review priority score?",
+      "What next investigative steps do you recommend for an analyst?",
+    ],
+    inputPlaceholder: "Ask an investigation question (Enter to send, Shift+Enter for newline)…",
+    send: "Send",
+    clearChat: "New chat",
+    thinking: "Sherlock is analyzing supplied evidence…",
+    unavailableTitle: "Sherlock AI unavailable",
+    unavailableHint:
+      "Configure OPENAI_API_KEY in backend/.env and restart the backend.",
+    keyFindings: "Key findings",
+    evidenceTx: "Evidence TX",
+    noTxCited: "No transaction IDs cited",
+    recommendedActions: "Recommended analyst actions",
+    limitations: "Data limitations",
+    modelMeta: (model: string, score: number, level: string) => `${model} · Score ${score}/100 (${level})`,
+    minCharsHint: "Please enter at least 5 characters.",
+    closeAria: "Close Sherlock AI chatbox",
   },
 };
 

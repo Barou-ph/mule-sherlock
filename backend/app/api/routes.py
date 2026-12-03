@@ -206,6 +206,45 @@ def ai_report(account_id:str):
     ai["risk_level"] = account["risk_level"]
     return {"account_id":account_id,"rule_based_report":make_report(account,tx_rows,_network(account_id,40)),"ai_analysis":ai}
 
+@router.post("/ai/ask")
+def ask_overview(body: AskRequest):
+    accounts, tx, data_source, directed, scored = _state()
+    top = scored.sort_values(["risk_score", "account_id"], ascending=[False, True], kind="stable").head(12)
+    top_accounts = [_ai_safe_account(_payload(row)) for row in top.to_dict("records")]
+    top_score = int(top.iloc[0]["risk_score"]) if not top.empty else 0
+    top_level = str(top.iloc[0]["risk_level"]) if not top.empty else "LOW"
+    flags = scored["flags"].explode().dropna()
+    evidence = {
+        "scope": "dataset_overview",
+        "data_source": data_source,
+        "transaction_direction_known": directed,
+        "total_accounts": int(len(scored)),
+        "total_transactions": int(len(tx)),
+        "total_transaction_amount": round(float(tx.amount.sum()), 2) if not tx.empty else 0.0,
+        "high_risk_accounts": int((scored.risk_level == "HIGH").sum()),
+        "medium_risk_accounts": int((scored.risk_level == "MEDIUM").sum()),
+        "low_risk_accounts": int((scored.risk_level == "LOW").sum()),
+        "flag_counts": {str(k): int(v) for k, v in flags.value_counts().items()},
+        "top_priority_accounts": top_accounts,
+        "transaction_ids": [],
+    }
+    try:
+        answer = investigate(body.question, evidence)
+    except AIUnavailable as exc:
+        raise HTTPException(503, detail=str(exc))
+    answer.setdefault("answer", "")
+    answer.setdefault("key_findings", [])
+    answer.setdefault("recommended_actions", [])
+    answer.setdefault("limitations", [])
+    return {
+        "account_id": "SYSTEM",
+        "question": body.question,
+        "risk_score": top_score,
+        "risk_level": top_level,
+        "evidence_transaction_ids": [],
+        **answer,
+    }
+
 @router.get("/meta/ai-status")
 def ai_status():
     from app.core.config import OPENAI_API_KEY, OPENAI_MODEL

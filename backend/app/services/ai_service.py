@@ -8,6 +8,7 @@ Do not declare a person or account holder guilty. A risk score is a heuristic re
 Mule-like patterns do not establish intent, account rental, coercion, or account takeover.
 Return valid JSON with keys: answer (string), key_findings (array of objects with title, explanation, evidence_transaction_ids, confidence_label),
 recommended_actions (array of strings), limitations (array of strings). Confidence labels should be "supported by supplied data", "tentative", or "insufficient evidence".
+Respond in the same language as the user's investigation question (for example, respond naturally in Vietnamese if the question is in Vietnamese).
 """
 
 class AIUnavailable(RuntimeError): pass

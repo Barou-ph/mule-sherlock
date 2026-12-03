@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { SherlockChatWidget } from "@/components/layout/SherlockChatWidget";
 import { Sidebar } from "@/components/layout/Sidebar";
 import "./globals.css";
 
@@ -38,6 +39,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <main id="content" className="min-w-0 flex-1 px-4 pb-6 pt-7 sm:px-6 lg:px-10 lg:py-8">
           <div className="mx-auto max-w-7xl">{children}</div>
         </main>
+        <Suspense fallback={null}>
+          <SherlockChatWidget />
+        </Suspense>
       </body>
     </html>
   );
