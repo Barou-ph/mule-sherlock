@@ -13,6 +13,9 @@
 backend/app/**/__pycache__
 backend/app/**/*.pyc
 !data/
+!data/amlsim_10k/
+!data/amlsim_10k/*.csv
+!data/amlsim_10k/quality_report.json
 !data/synthetic/
 !data/synthetic/demo/
 !data/synthetic/demo/**

@@ -23,11 +23,11 @@ GitHub hosts the source. Render runs Next.js and FastAPI as one web service. The
 
 1. Push the deployment files to `main` on GitHub.
 2. Click **Deploy to Render**, sign in, and allow Render to access `Barou-ph/mule-sherlock` on GitHub. Create the Blueprint from `main` using the root `render.yaml`.
-3. Once the service is live, open its `*.onrender.com` URL and share that address. `/api/v1/health` should report `status: ok`, 500 accounts and 4,863 validated transactions. New commits on `main` trigger a redeploy.
+3. Once the service is live, open its `*.onrender.com` URL and share that address. `/api/v1/health` should report `status: ok`, 12,043 accounts and 197,905 transactions from IBM AMLSim 10K. New commits on `main` trigger a redeploy.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FBarou-ph%2Fmule-sherlock)
 
-The free demo starts with the bundled synthetic dataset. The chatbox answers common questions about risk levels, review priorities and account transactions from the dataset. For model-generated answers, set `OPENAI_API_KEY` in the Render service environment and redeploy. Visitors share the same demo state. Use synthetic data for uploads and notes. Render's free service sleeps when idle and its temporary storage can reset on restart or redeploy.
+The free demo starts with IBM AMLSim 10K. The smaller synthetic demo is available in the Data page. The chatbox answers common questions about risk levels, review priorities and account transactions from the dataset. For model-generated answers, set `OPENAI_API_KEY` in the Render service environment and redeploy. Visitors share the same demo state. Use synthetic data for uploads and notes. Render's free service sleeps when idle and its temporary storage can reset on restart or redeploy.
 
 To run the same container locally with Docker, use these commands and open `http://localhost:10000`.
 

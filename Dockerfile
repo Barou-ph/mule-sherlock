@@ -25,6 +25,7 @@ COPY --from=frontend-build --chown=10001:10001 /build/.next/standalone ./fronten
 COPY --from=frontend-build --chown=10001:10001 /build/.next/static ./frontend/.next/static
 COPY backend/app ./backend/app
 RUN install -d -o 10001 -g 10001 /app/data
+COPY --chown=10001:10001 data/amlsim_10k ./data/amlsim_10k
 COPY --chown=10001:10001 data/synthetic/demo ./data/synthetic/demo
 COPY scripts/start-web.sh ./start-web.sh
 USER 10001:10001
