@@ -1,8 +1,11 @@
+from contextlib import asynccontextmanager
 import logging
+import os
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 from app.core.config import APP_NAME, APP_VERSION, CORS_ORIGINS
 from app.api.routes import router
 from app.api.routes_analysis import router as analysis_router
@@ -10,8 +13,18 @@ from app.api.routes_investigations import router as investigations_router
 from app.api.routes_risk import router as risk_router
 from app.api.routes_reports import router as reports_router
 from app.api.routes_stream import router as stream_router
+from app.services.state import get_analysis
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    if os.getenv("MULE_PRELOAD_DATASET") == "1":
+        await run_in_threadpool(get_analysis)
+    yield
+
 
 app = FastAPI(
+    lifespan=lifespan,
     title=APP_NAME,
     version=APP_VERSION,
     description="Evidence-oriented mule-like transaction investigation API and copilot.",

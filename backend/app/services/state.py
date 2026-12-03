@@ -59,11 +59,11 @@ def attach_ml(analysis: AnalysisResult) -> AnalysisResult:
 def get_analysis() -> tuple[pd.DataFrame, pd.DataFrame, AnalysisResult]:
     """Return (accounts, transactions, AnalysisResult). Treat frames as read-only."""
     stream_data = stream_service.current_dataset()
-    accounts, tx, source, directed = stream_data if stream_data is not None else load_dataset()
-    bundle = inference.get_bundle()
-    mdir = str(inference.model_dir())
-    mver = bundle.version if bundle else None
     with _lock:
+        accounts, tx, source, directed = stream_data if stream_data is not None else load_dataset()
+        bundle = inference.get_bundle()
+        mdir = str(inference.model_dir())
+        mver = bundle.version if bundle else None
         if _cache["tx"] is not tx or _cache["model_dir"] != mdir or _cache["model_version"] != mver:
             analysis = analyze(accounts, tx, directed, source)
             attach_ml(analysis)

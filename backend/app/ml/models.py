@@ -13,15 +13,15 @@ import json
 import logging
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import joblib
 import numpy as np
 import pandas as pd
-import sklearn
-from sklearn.ensemble import IsolationForest, RandomForestClassifier
-
 from app.ml.dataset import FEATURE_COLUMNS, prepare
+
+if TYPE_CHECKING:
+    from sklearn.ensemble import IsolationForest, RandomForestClassifier
 
 logger = logging.getLogger(__name__)
 
@@ -85,6 +85,8 @@ class ModelBundle:
 
     # ------------------------------------------------------------------ persistence
     def save(self, directory: Path) -> Path:
+        import sklearn
+
         directory.mkdir(parents=True, exist_ok=True)
         path = directory / ARTIFACT
         joblib.dump({"classifier": self.classifier, "anomaly": self.anomaly, "reference": self.reference}, path)

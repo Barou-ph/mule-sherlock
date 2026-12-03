@@ -13,6 +13,8 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     NEXT_TELEMETRY_DISABLED=1 \
     OPENBLAS_NUM_THREADS=1 \
+    MALLOC_ARENA_MAX=2 \
+    MULE_PRELOAD_DATASET=1 \
     MULE_DATA_DIR=/app/data \
     PORT=10000
 RUN apt-get update && apt-get install -y --no-install-recommends libstdc++6 \

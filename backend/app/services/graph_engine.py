@@ -25,7 +25,6 @@ def build_network(tx: pd.DataFrame, scored: pd.DataFrame, directed: bool, focus:
                   max_nodes: int = 60, seed_count: int = 12):
     if tx.empty:
         return {"nodes": [], "edges": [], "truncated": False, "total_candidates": 0}
-    risk = scored.set_index(scored.account_id.astype(str), drop=False).to_dict("index")
     if focus is not None:
         focus = str(focus)
         selected = tx[(tx[S.SOURCE].astype(str) == focus) | (tx[S.DESTINATION].astype(str) == focus)]
@@ -68,9 +67,11 @@ def build_network(tx: pd.DataFrame, scored: pd.DataFrame, directed: bool, focus:
         e["first_timestamp"], e["last_timestamp"] = iso(e["first_timestamp"]), iso(e["last_timestamp"])
         edges.append(e)
     edges.sort(key=lambda e: (-e["amount"], e["id"]))
-    node_ids = set(keep)
+    account_ids = scored.account_id.astype(str)
+    visible = account_ids.isin(keep)
+    risk = scored.loc[visible].set_index(account_ids[visible]).to_dict("index")
     nodes = []
-    for nid in node_ids:
+    for nid in keep:
         r = risk.get(nid, {})
         nodes.append({"id": nid, "label": nid, "risk_score": int(r.get("risk_score", 0)),
             "risk_level": r.get("risk_level", "LOW"), "account_type": str(r.get("account_type") or "UNKNOWN"),
