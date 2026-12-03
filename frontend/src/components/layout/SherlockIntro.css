@@ -211,7 +211,8 @@
   object-fit: contain;
   object-position: bottom right;
   filter: drop-shadow(0 13px 19px #13031088);
-  animation: sherlock-intro-greet 1050ms 210ms cubic-bezier(.2, .65, .32, 1) both;
+  transform-origin: 50% 86%;
+  animation: sherlock-intro-greet 3400ms 210ms ease-in-out both;
 }
 
 .sherlock-intro-progress {
@@ -238,8 +239,15 @@
 }
 
 @keyframes sherlock-intro-greet {
-  from { opacity: 0; transform: translate(14px, 18px) scale(.94); }
-  to { opacity: 1; transform: translate(0, 0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translate(14px, 18px) scale(.94);
+    animation-timing-function: cubic-bezier(.2, .65, .32, 1);
+  }
+  28%, to { opacity: 1; transform: none; }
+  45% { transform: translateY(-4%) rotate(-5deg); }
+  59% { transform: translateY(.6%) rotate(2deg); }
+  73% { transform: translateY(-2%) rotate(-2.5deg); }
 }
 
 @keyframes sherlock-intro-scan {
