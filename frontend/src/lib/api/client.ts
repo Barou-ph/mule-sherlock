@@ -22,12 +22,12 @@ export class ApiError extends Error {
 export type Params = Record<string, string | number | boolean | null | undefined>;
 
 export function buildUrl(path: string, params?: Params): string {
-  const url = new URL(`${API_BASE_URL}${API_PREFIX}${path}`);
+  const url = new URL(`${API_BASE_URL}${API_PREFIX}${path}`, API_BASE_URL ? undefined : "http://localhost");
   for (const [key, value] of Object.entries(params ?? {})) {
     if (value === undefined || value === null || value === "") continue;
     url.searchParams.set(key, String(value));
   }
-  return url.toString();
+  return API_BASE_URL ? url.toString() : `${url.pathname}${url.search}`;
 }
 
 /** FastAPI sends {detail: string} or {detail: [{loc, msg}, ...]}. */
@@ -72,7 +72,9 @@ export async function request<T>(path: string, opts: RequestOptions<T>): Promise
     if (error instanceof DOMException && error.name === "AbortError") throw error;
     throw new ApiError(
       "network",
-      `Cannot reach the Mule Sherlock API at ${API_BASE_URL}. Check that the backend is running and that NEXT_PUBLIC_API_BASE_URL is correct.`,
+      API_BASE_URL
+        ? `Cannot reach the Mule Sherlock API at ${API_BASE_URL}. Check that the backend is running and that NEXT_PUBLIC_API_BASE_URL is correct.`
+        : "Cannot reach the Mule Sherlock API. Please try again shortly.",
     );
   }
 
