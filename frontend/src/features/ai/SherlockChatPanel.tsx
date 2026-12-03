@@ -62,7 +62,7 @@ export function SherlockChatPanel({
       ? t.copilot.statusChecking
       : configured
         ? t.copilot.statusOnline(aiStatus.model ?? "OpenAI")
-        : t.copilot.statusOffline;
+        : t.copilot.datasetMode;
 
   async function sendQuestion(rawText: string) {
     const question = rawText.trim();
@@ -80,7 +80,9 @@ export function SherlockChatPanel({
     setBusy(true);
 
     try {
-      const res = accountId ? await api.askAccount(accountId, question) : await api.askOverview(question);
+      const res = accountId
+        ? await api.askAccount(accountId, question, { language: lang })
+        : await api.askOverview(question, { language: lang });
       setMessages((prev) => [
         ...prev,
         {
@@ -111,7 +113,7 @@ export function SherlockChatPanel({
   }
 
   function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === "Enter" && !e.shiftKey) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (trimmed.length >= 5 && !busy) {
         void sendQuestion(input);
@@ -167,15 +169,6 @@ export function SherlockChatPanel({
         <div role="alert" className="flex items-center justify-between gap-2 rounded-xl border border-medium/35 bg-medium-soft/60 px-3 py-2 text-xs text-ink">
           <p>{errorMessage(statusError)}</p>
           <Button size="sm" onClick={retryStatus}>{t.common.retry}</Button>
-        </div>
-      )}
-      {!statusLoading && statusError == null && aiStatus && !aiStatus.configured && (
-        <div className="flex items-start gap-2 rounded-xl border border-medium/35 bg-medium-soft/60 px-3 py-2 text-xs text-ink">
-          <AlertTriangle size={15} className="mt-0.5 shrink-0 text-medium" aria-hidden="true" />
-          <div>
-            <p className="font-semibold text-medium">{t.copilot.statusOffline}</p>
-            <p className="text-ink-2">{t.copilot.unavailableHint}</p>
-          </div>
         </div>
       )}
 
@@ -254,7 +247,7 @@ export function SherlockChatPanel({
               <div className="max-w-[92%] space-y-3 rounded-2xl rounded-tl-sm border border-line bg-surface px-3.5 py-3 text-sm shadow-xs">
                 {inv && (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2 text-[11px] text-ink-3">
-                    <span>{t.copilot.modelMeta(inv.model, inv.risk_score, riskLabel(inv.risk_level, lang))}</span>
+                    <span>{t.copilot.modelMeta(inv.ai_generated ? inv.model : t.copilot.datasetMode, inv.risk_score, riskLabel(inv.risk_level, lang))}</span>
                     <RiskBadge level={inv.risk_level} />
                   </div>
                 )}

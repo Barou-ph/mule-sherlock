@@ -58,10 +58,10 @@ export const api = {
     request(`/accounts/${encodeURIComponent(id)}`, { schema: S.Account, ...o }),
   accountReport: (id: string, o: Sig = {}) =>
     request(`/investigations/${encodeURIComponent(id)}/report`, { schema: S.AccountReport, method: "POST", ...o }),
-  askAccount: (id: string, question: string, o: Sig = {}) =>
-    request(`/investigations/${encodeURIComponent(id)}/ask`, { schema: S.AIInvestigation, method: "POST", json: { question }, ...o }),
-  askOverview: (question: string, o: Sig = {}) =>
-    request("/ai/ask", { schema: S.AIInvestigation, method: "POST", json: { question }, ...o }),
+  askAccount: (id: string, question: string, o: Sig & { language?: "vi" | "en" } = {}) =>
+    request(`/investigations/${encodeURIComponent(id)}/ask`, { schema: S.AIInvestigation, method: "POST", json: { question, language: o.language }, signal: o.signal }),
+  askOverview: (question: string, o: Sig & { language?: "vi" | "en" } = {}) =>
+    request("/ai/ask", { schema: S.AIInvestigation, method: "POST", json: { question, language: o.language }, signal: o.signal }),
   aiReport: (id: string, o: Sig = {}) =>
     request(`/investigations/${encodeURIComponent(id)}/report/ai`, { schema: S.AIReport, method: "POST", ...o }),
   aiStatus: (o: Sig = {}) => request("/meta/ai-status", { schema: S.AIStatus, ...o }),

@@ -27,7 +27,7 @@ GitHub hosts the source. Render runs Next.js and FastAPI as one web service. The
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FBarou-ph%2Fmule-sherlock)
 
-The free demo starts with the bundled synthetic dataset and works without an OpenAI key. Visitors share the same demo state. Use synthetic data for uploads and notes. Render's free service sleeps when idle and its temporary storage can reset on restart or redeploy.
+The free demo starts with the bundled synthetic dataset. The chatbox answers common questions about risk levels, review priorities and account transactions from the dataset. For model-generated answers, set `OPENAI_API_KEY` in the Render service environment and redeploy. Visitors share the same demo state. Use synthetic data for uploads and notes. Render's free service sleeps when idle and its temporary storage can reset on restart or redeploy.
 
 To run the same container locally with Docker, use these commands and open `http://localhost:10000`.
 

@@ -56,21 +56,36 @@ def test_unknown_account():
     assert client.get("/api/v1/accounts/DOES_NOT_EXIST").status_code == 404
 
 
-def test_ai_endpoint_requires_key_or_returns_grounded_result():
-    items = client.get("/api/v1/accounts?page=1&page_size=1").json()["items"]
-    account_id = items[0]["account_id"]
+def test_account_chat_answers_from_data_when_model_is_unavailable(monkeypatch):
+    from app.api import routes
+
+    def unavailable(*args):
+        raise routes.AIUnavailable("Provider unavailable")
+
+    monkeypatch.setattr(routes, "investigate", unavailable)
+    account = client.get("/api/v1/accounts?page_size=1").json()["items"][0]
+    account_id = account["account_id"]
     response = client.post(
         f"/api/v1/investigations/{account_id}/ask",
-        json={"question": "Why is this account prioritized for investigation?"},
+        json={"question": "How many transactions are linked to this account?", "language": "en"},
     )
-    assert response.status_code in (200, 503)
-    if response.status_code == 503:
-        assert "OPENAI_API_KEY" in response.json()["detail"]
-    else:
-        assert response.json()["ai_generated"] is True
-        allowed = set(response.json()["evidence_transaction_ids"])
-        for finding in response.json()["key_findings"]:
-            assert set(finding["evidence_transaction_ids"]).issubset(allowed)
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ai_generated"] is False
+    assert f"{account['transaction_count']:,} transactions" in body["answer"]
+    assert body["evidence_transaction_ids"][0] in body["answer"]
+
+
+def test_overview_chat_answers_in_vietnamese_without_api_key(monkeypatch):
+    from app.services import ai_service
+
+    monkeypatch.setattr(ai_service, "OPENAI_API_KEY", "")
+    summary = client.get("/api/v1/dashboard/summary").json()
+    response = client.post("/api/v1/ai/ask", json={"question": "Có bao nhiêu tài khoản rủi ro cao?"})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["ai_generated"] is False
+    assert f"Mức rủi ro cao: {summary['high_risk_accounts']:,}" in body["answer"]
 
 
 def test_ai_evidence_excludes_source_alert_and_sar_metadata(monkeypatch):

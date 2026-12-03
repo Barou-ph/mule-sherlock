@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 from app.services.state import get_state
@@ -6,6 +8,7 @@ from app.services.graph_engine import build_network, filter_transactions
 from app.services.params import parse_ts
 from app.services.investigation_engine import make_report
 from app.services.ai_service import investigate, AIUnavailable
+from app.services.chat_answers import answer_from_data
 
 router = APIRouter(prefix="/api/v1")
 
@@ -163,6 +166,14 @@ def report(account_id:str):
 
 class AskRequest(BaseModel):
     question: str = Field(min_length=5,max_length=2000)
+    language: Literal["vi", "en"] | None = None
+
+
+def _answer_chat(body: AskRequest, evidence: dict):
+    try:
+        return investigate(body.question, evidence)
+    except AIUnavailable:
+        return answer_from_data(body.question, evidence, body.language)
 
 @router.post("/investigations/{account_id}/ask")
 def ask(account_id:str, body:AskRequest):
@@ -184,10 +195,7 @@ def ask(account_id:str, body:AskRequest):
       "dataset_notice":dataset_notice,
       "transaction_direction_known":directed,
     }
-    try:
-        answer=investigate(body.question,evidence)
-    except AIUnavailable as exc:
-        raise HTTPException(503,detail=str(exc))
+    answer = _answer_chat(body, evidence)
     return {"account_id":account_id,"question":body.question,"risk_score":account["risk_score"],
             "risk_level":account["risk_level"],"evidence_transaction_ids":evidence_ids,**answer}
 
@@ -228,10 +236,7 @@ def ask_overview(body: AskRequest):
         "top_priority_accounts": top_accounts,
         "transaction_ids": [],
     }
-    try:
-        answer = investigate(body.question, evidence)
-    except AIUnavailable as exc:
-        raise HTTPException(503, detail=str(exc))
+    answer = _answer_chat(body, evidence)
     answer.setdefault("answer", "")
     answer.setdefault("key_findings", [])
     answer.setdefault("recommended_actions", [])
