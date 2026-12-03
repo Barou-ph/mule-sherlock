@@ -27,7 +27,7 @@ GitHub hosts the source. Render runs Next.js and FastAPI as one web service. The
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https%3A%2F%2Fgithub.com%2FBarou-ph%2Fmule-sherlock)
 
-The free demo starts with IBM AMLSim 10K. The smaller synthetic demo is available in the Data page. The chatbox answers common questions about risk levels, review priorities and account transactions from the dataset. For model-generated answers, set `OPENAI_API_KEY` in the Render service environment and redeploy. Visitors share the same demo state. Use synthetic data for uploads and notes. Render's free service sleeps when idle and its temporary storage can reset on restart or redeploy.
+The free demo starts with IBM AMLSim 10K. The smaller synthetic demo is available in the Data page. The chatbox can rank active accounts within a date range, explain rule scores with transaction evidence, and trace candidate paths between two accounts. Try asking about the last 7 days of the dataset. Expand a transaction ID to check the original record, then use **Prepare investigation draft** to review and save a case. The Render image trains and packages the account-ranking model from the synthetic training pipeline during the build. For model-generated answers, set `OPENAI_API_KEY` in the Render service environment and redeploy. Visitors share the same demo state. Use synthetic data for uploads and notes. Render's free service sleeps when idle and its temporary storage can reset on restart or redeploy.
 
 To run the same container locally with Docker, use these commands and open `http://localhost:10000`.
 

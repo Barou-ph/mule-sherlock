@@ -2,13 +2,14 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-from app.services.state import get_state
+from app.services.state import get_analysis, get_state
 from app.services.serializers import account_payload
 from app.services.graph_engine import build_network, filter_transactions
 from app.services.params import parse_ts
 from app.services.investigation_engine import make_report
 from app.services.ai_service import investigate, AIUnavailable
 from app.services.chat_answers import answer_from_data
+from app.services.chat_queries import query_chat
 
 router = APIRouter(prefix="/api/v1")
 
@@ -175,8 +176,45 @@ def _answer_chat(body: AskRequest, evidence: dict):
     except AIUnavailable:
         return answer_from_data(body.question, evidence, body.language)
 
+def _query_investigation(body: AskRequest, account_id: str | None = None):
+    if not body.question.strip():
+        raise HTTPException(422, "Enter an investigation question.")
+    _, tx, analysis = get_analysis()
+    if account_id is not None and account_id not in analysis.scores:
+        raise HTTPException(404, "Account not found")
+    result = query_chat(body.question, body.language, account_id, tx, analysis)
+    if result is None:
+        return None
+    ids = [row["transaction_id"] for row in result["transactions"]]
+    accounts = result["account_ids"]
+    score = analysis.scores.get(account_id or (accounts[0] if accounts else ""))
+    draft = {"data_source": analysis.source, "account_ids": accounts, "transactions": result["transactions"], "paths": result["paths"]}
+    response = {
+        "answer": result["answer"], "key_findings": [], "recommended_actions": [],
+        "limitations": result["limitations"], "model": "dataset", "ai_generated": False,
+        "account_id": account_id or "SYSTEM", "question": body.question,
+        "risk_score": int(score.risk_score) if score else 0,
+        "risk_level": score.risk_level if score else "LOW",
+        "evidence_transaction_ids": ids, "query_result": draft,
+        "ranking_model_version": result.get("ranking_model_version"),
+    }
+    if accounts:
+        evidence = {**draft, "query_answer": result["answer"], "limitations": result["limitations"], "transaction_ids": ids}
+        try:
+            ai = investigate(body.question, evidence)
+        except AIUnavailable:
+            pass
+        else:
+            response.update(model=ai["model"], ai_generated=True,
+                            interpretation=ai["answer"], recommended_actions=ai.get("recommended_actions", []))
+    return response
+
+
 @router.post("/investigations/{account_id}/ask")
 def ask(account_id:str, body:AskRequest):
+    result = _query_investigation(body, account_id)
+    if result is not None:
+        return result
     account=_get_account(account_id)
     tx_rows=_transactions(account_id,150)
     network=_network(account_id,40)
@@ -216,6 +254,9 @@ def ai_report(account_id:str):
 
 @router.post("/ai/ask")
 def ask_overview(body: AskRequest):
+    result = _query_investigation(body)
+    if result is not None:
+        return result
     accounts, tx, data_source, directed, scored = _state()
     top = scored.sort_values(["risk_score", "account_id"], ascending=[False, True], kind="stable").head(12)
     top_accounts = [_ai_safe_account(_payload(row)) for row in top.to_dict("records")]

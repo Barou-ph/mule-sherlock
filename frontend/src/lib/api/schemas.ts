@@ -187,7 +187,24 @@ export const AccountReport = z.object({
 });
 export type AccountReport = z.infer<typeof AccountReport>;
 
+export const ChatQueryResult = z.object({
+  data_source: z.string(),
+  account_ids: z.array(z.string()),
+  transactions: z.array(z.object({
+    transaction_id: z.string(),
+    timestamp: z.string().nullable(),
+    source_account_id: z.string(),
+    destination_account_id: z.string(),
+    amount: z.number(),
+    currency: z.string(),
+  })),
+  paths: z.array(z.array(z.string())),
+});
+
 export const AIInvestigation = z.object({
+  query_result: ChatQueryResult.optional(),
+  ranking_model_version: z.string().nullish(),
+  interpretation: z.string().optional(),
   account_id: z.string(),
   question: z.string().optional(),
   answer: z.string(),

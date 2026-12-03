@@ -30,6 +30,12 @@ def investigate(question: str, evidence: dict) -> dict:
         )
         raw = response.choices[0].message.content or "{}"
         result = json.loads(raw)
+        if not isinstance(result.get("answer"), str) or not result["answer"].strip():
+            raise ValueError("Missing answer")
+        for field in ("recommended_actions", "limitations"):
+            values = result.setdefault(field, [])
+            if not isinstance(values, list) or any(not isinstance(item, str) for item in values):
+                raise ValueError(f"Invalid {field}")
         allowed_ids = set(evidence.get("transaction_ids", []))
         for finding in result.get("key_findings", []):
             finding["evidence_transaction_ids"] = [

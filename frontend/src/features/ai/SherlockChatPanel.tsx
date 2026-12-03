@@ -12,6 +12,7 @@ import type { AIInvestigation, Account } from "@/lib/api/schemas";
 import { useApi } from "@/lib/hooks/useApi";
 import { useI18n } from "@/lib/i18n/useLang";
 import { riskLabel } from "@/lib/risk";
+import { ChatEvidence } from "./ChatEvidence";
 
 interface ChatMessage {
   id: string;
@@ -244,7 +245,7 @@ export function SherlockChatPanel({
               <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gradient-to-br from-[#a50064] to-[#d82d8b] text-white shadow-xs">
                 <Bot size={15} aria-hidden="true" />
               </span>
-              <div className="max-w-[92%] space-y-3 rounded-2xl rounded-tl-sm border border-line bg-surface px-3.5 py-3 text-sm shadow-xs">
+              <div className="min-w-0 max-w-[92%] space-y-3 rounded-2xl rounded-tl-sm border border-line bg-surface px-3.5 py-3 text-sm shadow-xs">
                 {inv && (
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2 text-[11px] text-ink-3">
                     <span>{t.copilot.modelMeta(inv.ai_generated ? inv.model : t.copilot.datasetMode, inv.risk_score, riskLabel(inv.risk_level, lang))}</span>
@@ -252,7 +253,14 @@ export function SherlockChatPanel({
                   </div>
                 )}
 
-                <p className="whitespace-pre-wrap leading-relaxed text-ink">{msg.text}</p>
+                <p className="whitespace-pre-wrap break-words leading-relaxed text-ink">{msg.text}</p>
+                {inv?.interpretation && (
+                  <div className="rounded-lg bg-surface-2 p-2.5 text-xs">
+                    <h4 className="font-semibold text-ink-2">{t.copilot.interpretation}</h4>
+                    <p className="mt-1 whitespace-pre-wrap break-words">{inv.interpretation}</p>
+                  </div>
+                )}
+                {inv && <ChatEvidence investigation={inv} />}
 
                 {inv && inv.key_findings.length > 0 && (
                   <div className="space-y-1.5">

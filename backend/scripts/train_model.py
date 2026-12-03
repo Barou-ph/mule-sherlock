@@ -17,15 +17,17 @@ from pathlib import Path
 
 from app.core import config
 from app.ml.config import MLConfig
-from app.ml.report import write_report
 from app.ml.training import train_and_evaluate
 
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--out", type=Path, default=None, help=f"model directory (default {config.model_dir()})")
+    p.add_argument("--bundle-only", action="store_true", help="save the trained bundle without rendering the evaluation report")
     p.add_argument("--docs-out", type=Path, default=None, help="also copy evaluation.md and plots here (for committing)")
     args = p.parse_args(argv)
+    if args.bundle_only and args.docs_out:
+        p.error("--bundle-only and --docs-out cannot be used together")
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     out = args.out or config.model_dir()
     try:
@@ -35,7 +37,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     bundle.save(out)
-    files = write_report(report, out)
+    if not args.bundle_only:
+        from app.ml.report import write_report
+
+        files = write_report(report, out)
     if args.docs_out:
         args.docs_out.mkdir(parents=True, exist_ok=True)
         (args.docs_out / "plots").mkdir(exist_ok=True)

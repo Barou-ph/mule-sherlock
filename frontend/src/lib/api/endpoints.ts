@@ -101,7 +101,13 @@ export const api = {
     request("/investigations", { schema: S.InvestigationList, params: q as Params, ...o }),
   investigation: (id: string, o: Sig = {}) =>
     request(`/investigations/${encodeURIComponent(id)}`, { schema: S.Investigation, ...o }),
-  createInvestigation: (body: { title: string; description?: string; account_ids: string[] }, o: Sig = {}) =>
+  createInvestigation: (body: {
+    title: string;
+    description?: string;
+    account_ids: string[];
+    expected_data_source?: string;
+    evidence?: { kind: "transaction" | "path"; transaction_ids: string[] }[];
+  }, o: Sig = {}) =>
     request("/investigations", { schema: S.Investigation, method: "POST", json: body, ...o }),
   updateInvestigation: (id: string, body: { title?: string; description?: string; status?: S.CaseStatus }, o: Sig = {}) =>
     request(`/investigations/${encodeURIComponent(id)}`, { schema: S.Investigation, method: "PATCH", json: body, ...o }),

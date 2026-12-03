@@ -90,7 +90,7 @@ def _touch(conn: sqlite3.Connection, iid: str) -> None:
     conn.execute("UPDATE investigations SET updated_at=? WHERE id=?", (_now(), iid))
 
 
-def create(title: str, description: str, account_ids: list[str], data_source: str) -> dict:
+def create(title: str, description: str, account_ids: list[str], data_source: str, *, evidence=()) -> dict:
     with connect() as conn:
         conn.execute("BEGIN IMMEDIATE")
         seq = conn.execute("SELECT COALESCE(MAX(seq), 0) + 1 FROM investigations").fetchone()[0]
@@ -99,6 +99,9 @@ def create(title: str, description: str, account_ids: list[str], data_source: st
                      (iid, seq, title, description, "open", data_source, now, now))
         for acct in dict.fromkeys(account_ids):
             conn.execute("INSERT INTO investigation_accounts VALUES (?,?,?)", (iid, acct, now))
+        for index, item in enumerate(evidence, start=1):
+            conn.execute("INSERT INTO investigation_evidence VALUES (?,?,?,?,?,?,?)",
+                         (f"{iid}-EV{index:03d}", iid, index, item.kind, json.dumps(item.transaction_ids), item.note, now))
         return _hydrate(conn, conn.execute("SELECT * FROM investigations WHERE id=?", (iid,)).fetchone())
 
 

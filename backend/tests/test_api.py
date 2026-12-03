@@ -130,3 +130,47 @@ def test_ai_report_returns_rule_report_and_ai_analysis(monkeypatch):
     assert body["rule_based_report"]["account_id"] == account_id
     assert body["ai_analysis"]["risk_score"] == body["rule_based_report"]["risk_score"]
     assert body["ai_analysis"]["ai_generated"] is True
+
+
+def test_chat_queries_and_saves_verified_evidence(monkeypatch, tmp_path):
+    from app.services import ai_service
+
+    monkeypatch.setattr(ai_service, "OPENAI_API_KEY", "")
+    monkeypatch.setenv("MULE_DB_PATH", str(tmp_path / "chat.db"))
+    rank = client.post("/api/v1/ai/ask", json={
+        "question": "Trong 7 ngày cuối của bộ dữ liệu, tài khoản nào cần rà soát trước và vì sao?",
+        "language": "vi",
+    })
+    assert rank.status_code == 200
+    result = rank.json()["query_result"]
+    assert result["data_source"] == "ibm_amlsim_10k"
+    assert 1 <= len(result["account_ids"]) <= 5
+
+    account_id = client.get("/api/v1/accounts?page_size=1").json()["items"][0]["account_id"]
+    explanation = client.post(f"/api/v1/investigations/{account_id}/ask", json={
+        "question": "Explain why this account has its risk score.", "language": "en",
+    }).json()
+    tx = explanation["query_result"]["transactions"][0]
+    ids = [tx["source_account_id"], tx["destination_account_id"]]
+    trace = client.post("/api/v1/ai/ask", json={"question": f"Trace from {ids[0]} to {ids[1]}", "language": "en"})
+    assert trace.status_code == 200
+    path_result = trace.json()["query_result"]
+    assert path_result["account_ids"] == ids
+    evidence_ids = {row["transaction_id"] for row in path_result["transactions"]}
+    assert path_result["paths"] and set(path_result["paths"][0]) <= evidence_ids
+
+    draft = {
+        "title": "Trace review", "description": trace.json()["answer"], "account_ids": ids,
+        "expected_data_source": path_result["data_source"],
+        "evidence": [{"kind": "path", "transaction_ids": path_result["paths"][0]}],
+    }
+    stale = client.post("/api/v1/investigations", json={**draft, "expected_data_source": "other"})
+    assert stale.status_code == 409
+    invalid = client.post("/api/v1/investigations", json={**draft, "evidence": [
+        {"kind": "transaction", "transaction_ids": ["missing-id"]},
+    ]})
+    assert invalid.status_code == 404
+    saved = client.post("/api/v1/investigations", json=draft)
+    assert saved.status_code == 201
+    assert saved.json()["id"] == "INV-0001"
+    assert saved.json()["evidence"][0]["transaction_ids"] == path_result["paths"][0]

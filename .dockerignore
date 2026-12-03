@@ -8,6 +8,8 @@
 !frontend/src/**
 !backend/
 !backend/requirements.txt
+!backend/scripts/
+!backend/scripts/train_model.py
 !backend/app/
 !backend/app/**
 backend/app/**/__pycache__

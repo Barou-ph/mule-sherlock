@@ -4,6 +4,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query
+from pydantic import Field
 
 from app.data import schemas as S
 from app.schemas.investigations import (
@@ -38,13 +39,27 @@ def _unknown_accounts(ids: list[str]) -> list[str]:
     return [a for a in ids if a not in known]
 
 
+class InvestigationWithEvidence(InvestigationCreate):
+    expected_data_source: str | None = Field(default=None, max_length=128)
+    evidence: list[EvidenceCreate] = Field(default_factory=list, max_length=20)
+
+
 @router.post("", response_model=InvestigationOut, status_code=201)
-def create_investigation(body: InvestigationCreate):
-    bad = _unknown_accounts(body.account_ids)
+def create_investigation(body: InvestigationWithEvidence):
+    _, tx, source, _, scored = get_state()
+    if body.expected_data_source is not None and body.expected_data_source != source:
+        raise HTTPException(409, "The active dataset changed. Run the chat query again.")
+    known_accounts = set(scored.account_id)
+    bad = [account_id for account_id in body.account_ids if account_id not in known_accounts]
     if bad:
-        raise HTTPException(status_code=404, detail=f"Account not found: {', '.join(bad)}")
-    _, _, source, _, _ = get_state()
-    return store.create(body.title, body.description, body.account_ids, source)
+        raise HTTPException(404, f"Account not found: {', '.join(bad)}")
+    if any(item.kind == "transaction" and len(item.transaction_ids) != 1 for item in body.evidence):
+        raise HTTPException(422, "A transaction evidence item holds exactly one transaction id.")
+    submitted_ids = {tid for item in body.evidence for tid in item.transaction_ids}
+    missing = submitted_ids - set(tx.loc[tx[S.TRANSACTION_ID].isin(submitted_ids), S.TRANSACTION_ID]) if submitted_ids else set()
+    if missing:
+        raise HTTPException(404, "Transaction not found in the loaded dataset.")
+    return store.create(body.title, body.description, body.account_ids, source, evidence=body.evidence)
 
 
 @router.get("", response_model=InvestigationList)
